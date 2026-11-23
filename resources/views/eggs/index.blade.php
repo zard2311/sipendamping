@@ -1,0 +1,256 @@
+@extends('layouts.app')
+
+@section('title', 'Program Monitoring Distribusi Telur - SIPENDAMPING')
+
+@section('content')
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <h3 class="fw-bold brand-font text-dark m-0">Program Distribusi Telur Nutrisi</h3>
+        <p class="text-muted small m-0">Pemenuhan 2 Butir Telur / Hari untuk Balita Sasaran Pendampingan ASN</p>
+    </div>
+    <button class="btn btn-warning text-dark fw-bold rounded-pill px-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalCatatTelur">
+        <i class="bi bi-plus-circle-fill me-1"></i> Catat Distribusi Telur
+    </button>
+</div>
+
+<!-- Modal Form Catat Telur -->
+<div class="modal fade" id="modalCatatTelur" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="{{ route('eggs.store') }}" method="POST" enctype="multipart/form-data">
+                @csrf
+                <div class="modal-header bg-warning text-dark">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-egg-fried me-2"></i> Form Distribusi Telur</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Pilih Balita Sasaran</label>
+                        <select name="child_id" class="form-select" id="selectChildModal" required>
+                            <option value="">-- Pilih Balita --</option>
+                            @foreach($activeAssignments as $assign)
+                                @foreach($assign->items->where('target_type', 'child') as $item)
+                                    @if($item->child)
+                                        <option value="{{ $item->child->id }}" data-assign="{{ $assign->id }}">
+                                            👶 {{ $item->child->member->name }} (KK: {{ $assign->family->head_of_family_name }})
+                                        </option>
+                                    @endif
+                                @endforeach
+                            @endforeach
+                        </select>
+                        <input type="hidden" name="assignment_id" id="inputAssignModal" value="{{ $activeAssignments->first()?->id }}">
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">Tanggal Distribusi</label>
+                            <input type="date" name="distribution_date" class="form-control" value="{{ date('Y-m-d') }}" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">Jumlah Butir Telur</label>
+                            <input type="number" name="quantity_given" class="form-control" value="2" min="1" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold"><i class="bi bi-truck me-1 text-primary"></i> Konfirmasi Pengiriman Telur</label>
+                        <select name="delivery_method" class="form-select" required>
+                            <option value="diantar_langsung">🛵 1. Diantar langsung ke sasaran</option>
+                            <option value="melalui_kader">👥 2. Dikirim melalui kader</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold"><i class="bi bi-camera me-1 text-primary"></i> Bukti Upload Foto Pengiriman Telur</label>
+                        <input type="file" name="proof_photo" class="form-control" accept="image/*">
+                        <small class="text-muted" style="font-size: 0.75rem;">Unggah foto serah terima telur ke sasaran atau kader (JPG/PNG, maks 3MB)</small>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">Catatan / Keterangan</label>
+                        <textarea name="notes" class="form-control" rows="2" placeholder="Contoh: Diberikan 1 tray untuk kebutuhan 15 hari..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning text-dark fw-bold"><i class="bi bi-save me-1"></i> Simpan Catatan Telur</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@if(isset($deficitAssignments) && $deficitAssignments->isNotEmpty())
+<!-- Defisit Telur Reminder Banner -->
+<div class="alert alert-warning border-0 shadow-sm rounded-4 p-3 p-md-4 mb-4" style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border-left: 5px solid #f59e0b !important;">
+    <div class="d-flex align-items-start gap-3">
+        <div class="p-2 bg-warning bg-opacity-25 text-warning-emphasis rounded-circle flex-shrink-0 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+            <i class="bi bi-bell-fill fs-4 text-warning"></i>
+        </div>
+        <div class="flex-grow-1">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <h5 class="fw-bold text-dark m-0 d-flex align-items-center">
+                    <span>Pengingat: Terdapat Sasaran yang Masih Kekurangan Distribusi Telur</span>
+                    <span class="badge bg-danger rounded-pill ms-2 fs-6">Total Defisit {{ $totalEggDeficit }} Butir</span>
+                </h5>
+                <span class="badge bg-warning text-dark px-3 py-1 rounded-pill fw-semibold">
+                    <i class="bi bi-clock-history me-1"></i> Standar 2 Butir / Hari
+                </span>
+            </div>
+            <p class="text-secondary mb-3" style="font-size: 0.925rem;">
+                Berdasarkan hari pendampingan yang telah berjalan, berikut sasaran dampingan yang belum memenuhi target harian 2 butir telur/hari. Silakan catat distribusi telur untuk memperbarui realisasi.
+            </p>
+
+            <div class="row g-2">
+                @foreach($deficitAssignments as $defAssign)
+                    @php
+                        $defStatus = $defAssign->egg_compliance_status;
+                    @endphp
+                    <div class="col-md-6 col-12">
+                        <div class="bg-white rounded-3 p-3 border border-warning-subtle shadow-sm h-100">
+                            <div class="d-flex justify-content-between align-items-start mb-1">
+                                <strong class="text-dark">{{ $defAssign->family->head_of_family_name }}</strong>
+                                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle rounded-pill">
+                                    ⚠️ Kurang {{ $defStatus['deficit'] }} Butir
+                                </span>
+                            </div>
+                            <div class="text-muted small mb-2">
+                                @foreach($defAssign->items as $it)
+                                    @if($it->target_type === 'child' && $it->child)
+                                        <span>👶 Balita: <strong>{{ $it->child->member->name }}</strong></span>
+                                    @elseif($it->target_type === 'pregnant_mother' && $it->pregnantMother)
+                                        <span>🤰 Bumil: <strong>{{ $it->pregnantMother->member->name }}</strong></span>
+                                    @endif
+                                @endforeach
+                            </div>
+                            <div class="p-2 bg-light rounded-2 text-secondary" style="font-size: 0.8rem;">
+                                <div>Waktu Berjalan: <strong class="text-dark">{{ $defStatus['days_elapsed'] }} Hari</strong> | Target s/d hari ini: <strong class="text-dark">{{ $defStatus['expected_eggs'] }} Butir</strong> | Diterima: <strong class="text-success">{{ $defStatus['actual_eggs'] }} Butir</strong></div>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
+<!-- Card Statistik Kepatuhan Telur -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card card-custom p-4 text-center border-start border-4 border-info">
+            <div class="text-muted small fw-semibold">Target Bulanan (2 Butir/Hari)</div>
+            <div class="fs-2 fw-bold text-dark mt-1">{{ $targetMonthly }} <small class="fs-6 text-muted">butir</small></div>
+            <small class="text-muted">{{ $totalChildren }} Balita × 2 butir × {{ \Carbon\Carbon::now()->daysInMonth }} hari</small>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card card-custom p-4 text-center border-start border-4 border-success">
+            <div class="text-muted small fw-semibold">Realisasi Tercatat</div>
+            <div class="fs-2 fw-bold text-success mt-1">{{ $realizationMonthly }} <small class="fs-6 text-muted">butir</small></div>
+            <small class="text-success">Terdokumentasi dalam sistem</small>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card card-custom p-4 text-center border-start border-4 {{ $complianceRate >= 90 ? 'border-success' : ($complianceRate >= 70 ? 'border-warning' : 'border-danger') }}">
+            <div class="text-muted small fw-semibold">Persentase Kepatuhan</div>
+            <div class="fs-2 fw-bold {{ $complianceRate >= 90 ? 'text-success' : ($complianceRate >= 70 ? 'text-warning' : 'text-danger') }} mt-1">
+                {{ $complianceRate }}%
+            </div>
+            <span class="badge {{ $complianceRate >= 90 ? 'badge-normal' : ($complianceRate >= 70 ? 'badge-warning-custom' : 'badge-danger-custom') }} rounded-pill px-3 py-1">
+                {{ $complianceRate >= 90 ? 'Kategori Baik (≥ 90%)' : ($complianceRate >= 70 ? 'Perlu Perhatian (70-89%)' : 'Kategori Rendah (< 70%)') }}
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Tabel Riwayat Distribusi Telur -->
+<div class="card card-custom p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold brand-font text-dark m-0"><i class="bi bi-clock-history me-2 text-primary"></i> Log Riwayat Penyerahan Telur</h5>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Tanggal Penyerahan</th>
+                    <th>Sasaran Penerima & KK</th>
+                    <th>Jumlah Telur</th>
+                    <th>Pengiriman & Bukti</th>
+                    <th>Catatan / Keterangan</th>
+                    <th>ASN Pendamping</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($distributions as $dist)
+                    <tr>
+                        <td>
+                            <div class="fw-bold text-dark"><i class="bi bi-calendar-event me-1 text-primary"></i> {{ $dist->distribution_date->format('d/m/Y') }}</div>
+                            <small class="text-muted">{{ $dist->distribution_date->diffForHumans() }}</small>
+                        </td>
+                        <td>
+                            <div class="fw-bold text-dark">{{ $dist->recipient_name }}</div>
+                            <small class="text-muted"><i class="bi bi-geo-alt"></i> {{ $dist->assignment->family->village->name ?? '-' }} (KK: {{ $dist->assignment->family->head_of_family_name ?? '-' }})</small>
+                        </td>
+                        <td>
+                            <span class="badge bg-warning bg-opacity-25 text-dark fs-6 px-3 py-1 fw-bold">
+                                🥚 {{ $dist->quantity_given }} Butir
+                            </span>
+                        </td>
+                        <td>
+                            <div>
+                                @if($dist->delivery_method === 'melalui_kader')
+                                    <span class="badge bg-info bg-opacity-10 text-info border border-info-subtle px-2 py-1 rounded-pill" style="font-size: 0.775rem;">
+                                        <i class="bi bi-people-fill me-1"></i> Melalui Kader
+                                    </span>
+                                @else
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle px-2 py-1 rounded-pill" style="font-size: 0.775rem;">
+                                        <i class="bi bi-geo-alt-fill me-1"></i> Diantar Langsung
+                                    </span>
+                                @endif
+                            </div>
+                            @if($dist->proof_photo_path)
+                                <div class="mt-1">
+                                    <a href="{{ asset('storage/' . $dist->proof_photo_path) }}" target="_blank" class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle text-decoration-none px-2 py-1" style="font-size: 0.725rem;" title="Lihat Foto Bukti Serah Terima">
+                                        <i class="bi bi-image me-1"></i> Bukti Foto
+                                    </a>
+                                </div>
+                            @endif
+                        </td>
+                        <td>
+                            <span class="small text-muted">{{ $dist->notes ?? 'Tidak ada catatan khusus.' }}</span>
+                        </td>
+                        <td>
+                            <div class="small fw-semibold text-dark">{{ $dist->assignment->asnProfile->name ?? '-' }}</div>
+                            <small class="text-muted">{{ $dist->assignment->asnProfile->opd->code ?? '-' }}</small>
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-muted">
+                            Belum ada riwayat distribusi telur yang tercatat pada bulan ini.
+                        </td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+
+    <div class="mt-3">
+        {{ $distributions->links() }}
+    </div>
+</div>
+
+<script>
+    document.getElementById('selectChildModal')?.addEventListener('change', function() {
+        const selected = this.options[this.selectedIndex];
+        const assignId = selected.getAttribute('data-assign');
+        if(assignId) {
+            document.getElementById('inputAssignModal').value = assignId;
+        }
+    });
+</script>
+@endsection

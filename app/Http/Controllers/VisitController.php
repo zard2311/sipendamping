@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use App\Models\Visit;
+use App\Models\Assignment;
+use App\Services\AuditLogService;
+use Carbon\Carbon;
+
+class VisitController extends Controller
+{
+    public function index(Request $request)
+    {
+        $user = Auth::user();
+        $query = Visit::with(['assignment.family.village', 'assignment.asnProfile.opd', 'assignment.items.child.member', 'assignment.items.pregnantMother.member'])
+            ->latest('visit_date');
+
+        if ($user->isPimpinan() || $user->isJpt()) {
+            $userOpdId = $user->asnProfile?->opd_id;
+            if ($userOpdId) {
+                $query->whereHas('assignment.asnProfile', function ($ap) use ($userOpdId) {
+                    $ap->where('opd_id', $userOpdId);
+                });
+            }
+        } elseif ($user->isAsnPendamping() && $user->asnProfile) {
+            $query->whereHas('assignment', function ($q) use ($user) {
+                $q->where('asn_profile_id', $user->asnProfile->id);
+            });
+        }
+
+        $visits = $query->paginate(15);
+
+        $activeAssignments = collect();
+        if ($user->isPimpinan() || $user->isJpt()) {
+            $userOpdId = $user->asnProfile?->opd_id;
+            $activeAssignments = Assignment::where('status', 'active')
+                ->whereHas('asnProfile', fn($ap) => $ap->where('opd_id', $userOpdId))
+                ->with(['family.village', 'items.child.member', 'items.pregnantMother.member'])
+                ->get();
+        } elseif ($user->isAsnPendamping() && $user->asnProfile) {
+            $activeAssignments = Assignment::where('asn_profile_id', $user->asnProfile->id)
+                ->where('status', 'active')
+                ->with(['family.village', 'items.child.member', 'items.pregnantMother.member'])
+                ->get();
+        } else {
+            $activeAssignments = Assignment::where('status', 'active')
+                ->with(['family.village', 'items.child.member', 'items.pregnantMother.member'])
+                ->get();
+        }
+
+        return view('visits.index', compact('visits', 'activeAssignments'));
+    }
+
+    public function store(Request $request)
+    {
+        $request->validate([
+            'assignment_id' => 'required|exists:assignments,id',
+            'visit_date' => 'required|date',
+            'visit_type' => 'required|in:home_visit,health_facility,online,admin_check',
+            'general_condition' => 'required|string',
+            'identified_problems' => 'nullable|string',
+            'action_taken' => 'nullable|string',
+            'photo' => 'nullable|image|max:3072',
+        ]);
+
+        $photoPath = null;
+        if ($request->hasFile('photo')) {
+            $photoPath = $request->file('photo')->store('visits', 'public');
+        }
+
+        $visit = Visit::create([
+            'assignment_id' => $request->assignment_id,
+            'visit_date' => $request->visit_date,
+            'visit_type' => $request->visit_type,
+            'general_condition' => $request->general_condition,
+            'identified_problems' => $request->identified_problems,
+            'action_taken' => $request->action_taken,
+            'photo_path' => $photoPath,
+        ]);
+
+        AuditLogService::log('created', $visit, null, $visit->toArray());
+
+        return redirect()->route('visits.index')->with('status', 'Log kunjungan pendampingan berhasil disimpan.');
+    }
+}

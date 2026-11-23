@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Family extends Model
+{
+    use HasFactory, SoftDeletes;
+
+    protected $fillable = [
+        'family_card_number',
+        'head_of_family_name',
+        'nik_head',
+        'phone_number',
+        'address',
+        'village_id',
+        'economic_status',
+        'is_poor_family',
+        'bpjs_status',
+        'latitude',
+        'longitude',
+        'validation_status',
+        'validation_reason',
+        'validation_notes',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_poor_family' => 'boolean',
+            'latitude' => 'decimal:8',
+            'longitude' => 'decimal:8',
+        ];
+    }
+
+    public function village(): BelongsTo
+    {
+        return $this->belongsTo(Village::class);
+    }
+
+    public function members(): HasMany
+    {
+        return $this->hasMany(FamilyMember::class);
+    }
+
+    public function assignments(): HasMany
+    {
+        return $this->hasMany(Assignment::class);
+    }
+
+    public function activeAssignment(): BelongsTo
+    {
+        return $this->belongsTo(Assignment::class, 'id', 'family_id')->where('status', 'active');
+    }
+
+    public function getCleanAddressAttribute(): string
+    {
+        $addr = $this->address ?? '';
+        if (preg_match('/^(.*?),\s*[^,]+,\s*Kec\./i', $addr, $m)) {
+            $res = trim($m[1]);
+            return $res ?: $addr;
+        }
+        if (preg_match('/^(.*?),\s*Kec\./i', $addr, $m)) {
+            $res = trim($m[1]);
+            return $res ?: $addr;
+        }
+        $parts = explode(',', $addr);
+        return trim($parts[0] ?? $addr);
+    }
+
+    public function getPosyanduNameAttribute(): string
+    {
+        $addr = $this->address ?? '';
+        if (preg_match('/Posyandu\s*:?\s*([^,.\)\(\]]+)/i', $addr, $m)) {
+            $val = trim($m[1]);
+            return $val ?: '-';
+        }
+        return '-';
+    }
+
+    public function getPuskesmasNameAttribute(): string
+    {
+        $addr = $this->address ?? '';
+        if (preg_match('/Puskesmas\s*:?\s*([^,.\)\(\]]+)/i', $addr, $m)) {
+            $val = trim($m[1]);
+            return $val ?: '-';
+        }
+        return '-';
+    }
+
+    public function getFormattedPuskesmasAttribute(): string
+    {
+        $name = $this->puskesmas_name;
+        if ($name === '-' || empty($name)) {
+            $subName = preg_replace('/^(kecamatan|kec\.)\s+/i', '', $this->village?->subDistrict?->name ?? '');
+            return $subName ? 'Puskesmas ' . $subName : '-';
+        }
+        return stripos($name, 'puskesmas') !== false ? $name : 'Puskesmas ' . $name;
+    }
+
+    public function getFormattedPosyanduAttribute(): string
+    {
+        $name = $this->posyandu_name;
+        if ($name === '-' || empty($name)) {
+            $vilName = preg_replace('/^(desa|kelurahan)\s+/i', '', $this->village?->name ?? '');
+            return $vilName ? 'Posyandu ' . $vilName : '-';
+        }
+        return stripos($name, 'posyandu') !== false ? $name : 'Posyandu ' . $name;
+    }
+}

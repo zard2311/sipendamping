@@ -1,0 +1,849 @@
+@extends('layouts.app')
+
+@section('title', 'Data Keluarga & Sasaran Pendampingan - SIPENDAMPING')
+
+@section('content')
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold brand-font text-dark m-0">
+            <i class="bi bi-people-fill text-primary me-2"></i>Data Keluarga & Sasaran Pendampingan
+        </h3>
+        <p class="text-muted small m-0">Master Data Balita Gizi Kurang & Ibu Hamil KEK se-Bandung Raya Jawa Barat</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        @if(Auth::user()->asnProfile)
+            <a href="{{ route('allocations.index', ['tab' => 'mandiri']) }}" class="btn btn-warning rounded-pill px-3 shadow-sm fw-bold text-dark">
+                <i class="bi bi-geo-alt-fill me-1"></i> Pilih Sasaran Terdekat Domisili
+            </a>
+        @endif
+        @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram())
+            <button class="btn btn-outline-success rounded-pill px-3 shadow-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalUploadExcel">
+                <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i> Upload Tambahan Data Sasaran (Excel)
+            </button>
+        @endif
+    </div>
+</div>
+
+@if(Auth::user()->asnProfile)
+    @php
+        $asnRules = Auth::user()->asnProfile->getQuotaRules();
+        $asnActiveCount = Auth::user()->asnProfile->activeAssignments->count();
+        $asnQuotaRemaining = max(0, ($asnRules['total'] ?? 0) - $asnActiveCount);
+    @endphp
+    @if($asnQuotaRemaining > 0)
+        <div class="alert alert-warning border-0 shadow-sm rounded-3 d-flex flex-wrap justify-content-between align-items-center mb-3 p-3">
+            <div class="d-flex align-items-center mb-2 mb-md-0">
+                <i class="bi bi-info-circle-fill fs-3 text-warning me-3"></i>
+                <div>
+                    <div class="fw-bold text-dark">Ketentuan Kuota Pendampingan Anda: {{ $asnActiveCount }}/{{ $asnRules['total'] }} Sasaran (Sisa Kuota: {{ $asnQuotaRemaining }} Sasaran)</div>
+                    <div class="small text-muted">
+                        Pilih sasaran langsung melalui tombol <strong>Pilih Dampingan</strong> pada tabel di bawah, atau buka fitur rekomendasi terdekat domisili.
+                    </div>
+                </div>
+            </div>
+            <a href="{{ route('allocations.index', ['tab' => 'mandiri']) }}" class="btn btn-dark btn-sm rounded-pill px-3 fw-bold">
+                <i class="bi bi-geo-alt me-1 text-warning"></i> Buka Rekomendasi Domisili
+            </a>
+        </div>
+    @endif
+@endif
+
+@if(Auth::user()->isPuskesmas())
+    <div class="alert alert-info border-0 shadow-sm rounded-3 d-flex align-items-center mb-3">
+        <i class="bi bi-hospital-fill fs-3 text-info me-3"></i>
+        <div>
+            <div class="fw-bold text-dark">Wilayah Binaan: {{ Auth::user()->puskesmas_name ?? Auth::user()->name }}</div>
+            <div class="small text-muted">
+                Sistem mengunci dan menyaring khusus sasaran binaan <strong>{{ Auth::user()->puskesmas_name ?? Auth::user()->name }}</strong> ({{ Auth::user()->wilayah_kerja_name }}). Sasaran dari faskes / Puskesmas lain tidak ditampilkan.
+            </div>
+        </div>
+    </div>
+@endif
+
+<!-- Tabs Pilihan: Balita Gizi Kurang & Ibu Hamil KEK (Poin 4 Rapat) -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <ul class="nav nav-pills p-1 bg-white rounded-pill shadow-sm border" id="sasaranTab" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link rounded-pill px-4 py-2 fw-semibold {{ $tab === 'gizi_kurang' ? 'active' : '' }}" href="{{ route('targets.index', ['tab' => 'gizi_kurang']) }}">
+                👶 Balita Gizi Kurang <span class="badge bg-light text-dark ms-1">{{ number_format($totalGiziKurang) }}</span>
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link rounded-pill px-4 py-2 fw-semibold {{ $tab === 'bumil_kek' ? 'active' : '' }}" href="{{ route('targets.index', ['tab' => 'bumil_kek']) }}">
+                🤰 Ibu Hamil KEK <span class="badge bg-light text-dark ms-1">{{ number_format($totalBumilKek) }}</span>
+            </a>
+        </li>
+    </ul>
+
+    <div class="small text-muted">
+        @if($tab === 'gizi_kurang')
+            Menampilkan data balita dengan status indikasi underweight / gizi kurang
+        @else
+            Menampilkan data ibu hamil dengan lingkar lengan atas (LiLA) &lt; 23.5 cm
+        @endif
+    </div>
+</div>
+
+<!-- Filter & Search Bar -->
+<div class="card card-custom p-3 mb-4 shadow-sm border-0">
+    <form method="GET" action="{{ route('targets.index') }}">
+        <input type="hidden" name="tab" value="{{ $tab }}">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-3">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-light border-end-0"><i class="bi bi-search"></i></span>
+                    <input type="text" name="q" class="form-control border-start-0" placeholder="Cari nama, NIK, alamat..." value="{{ request('q') }}">
+                </div>
+            </div>
+            <div class="col-md-2">
+                @if(Auth::user()->isPuskesmas())
+                    <input type="text" class="form-control form-control-sm bg-light" value="{{ Auth::user()->district->name ?? 'Kabupaten Terkunci' }}" disabled title="Wilayah kerja terkunci">
+                @else
+                    <select name="district_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">Semua Kab / Kota...</option>
+                        @foreach($districts as $d)
+                            <option value="{{ $d->id }}" {{ request('district_id') == $d->id ? 'selected' : '' }}>{{ $d->name }}</option>
+                        @endforeach
+                    </select>
+                @endif
+            </div>
+            <div class="col-md-2">
+                @if(Auth::user()->isPuskesmas())
+                    <input type="text" class="form-control form-control-sm bg-light" value="{{ Auth::user()->subDistrict->name ?? 'Kecamatan Terkunci' }}" disabled title="Kecamatan wilayah kerja terkunci">
+                @else
+                    <select name="sub_district_id" class="form-select form-select-sm" onchange="this.form.submit()" {{ $subDistricts->isEmpty() ? 'disabled' : '' }}>
+                        <option value="">{{ $subDistricts->isEmpty() ? '-- Semua Kecamatan --' : 'Semua Kecamatan...' }}</option>
+                        @foreach($subDistricts as $sd)
+                            <option value="{{ $sd->id }}" {{ request('sub_district_id') == $sd->id ? 'selected' : '' }}>{{ $sd->name }}</option>
+                        @endforeach
+                    </select>
+                @endif
+            </div>
+            <div class="col-md-2">
+                <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">Status Dampingan...</option>
+                    <option value="unassigned" {{ request('status') === 'unassigned' ? 'selected' : '' }}>Belum Dipilih (Tersedia)</option>
+                    <option value="assigned" {{ request('status') === 'assigned' ? 'selected' : '' }}>Sudah Dipilih (Terkunci)</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-1">
+                <button type="submit" class="btn btn-primary btn-sm rounded-pill w-100 fw-semibold">
+                    <i class="bi bi-funnel"></i> Terapkan
+                </button>
+                @if(request('q') || request('district_id') || request('sub_district_id') || request('status') || request('age_filter') || request('target_status'))
+                    <a href="{{ route('targets.index', ['tab' => $tab]) }}" class="btn btn-outline-secondary btn-sm rounded-pill px-3" title="Reset Filter">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                    </a>
+                @endif
+            </div>
+        </div>
+
+        @if($tab === 'gizi_kurang')
+            <div class="row g-2 align-items-center mt-2 pt-2 border-top">
+                <div class="col-md-3">
+                    <div class="d-flex align-items-center">
+                        <label class="small text-muted me-2 text-nowrap fw-semibold"><i class="bi bi-clock-history me-1 text-primary"></i>Usia Balita:</label>
+                        <select name="age_filter" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="">Semua Rentang Usia</option>
+                            <option value="under_5" {{ request('age_filter') === 'under_5' ? 'selected' : '' }}>Balita Aktif (&lt; 5 Thn / &lt; 60 Bln)</option>
+                            <option value="over_5" {{ request('age_filter') === 'over_5' ? 'selected' : '' }}>⚠️ Lewat Usia (≥ 5 Thn / ≥ 60 Bln)</option>
+                            <option value="baduta" {{ request('age_filter') === 'baduta' ? 'selected' : '' }}>Baduta (0 - 23 Bulan)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="d-flex align-items-center">
+                        <label class="small text-muted me-2 text-nowrap fw-semibold"><i class="bi bi-shield-check me-1 text-success"></i>Status Sasaran:</label>
+                        <select name="target_status" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="active" {{ ($targetStatusFilter ?? 'active') === 'active' ? 'selected' : '' }}>Sasaran Aktif ({{ number_format($totalActiveChildren ?? 0) }})</option>
+                            <option value="excluded" {{ ($targetStatusFilter ?? '') === 'excluded' ? 'selected' : '' }}>Dikeluarkan dari Sasaran ({{ number_format($totalExcludedChildren ?? 0) }})</option>
+                            <option value="all" {{ ($targetStatusFilter ?? '') === 'all' ? 'selected' : '' }}>Semua Status</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-6 text-md-end text-muted small">
+                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 me-1">
+                        <i class="bi bi-check-circle me-1"></i>Aktif: {{ number_format($totalActiveChildren ?? 0) }}
+                    </span>
+                    @if(($overAgeActiveCount ?? 0) > 0)
+                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 me-1">
+                            <i class="bi bi-exclamation-triangle-fill me-1"></i>Lewat Usia: {{ number_format($overAgeActiveCount) }}
+                        </span>
+                    @endif
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary border me-1">
+                        <i class="bi bi-archive me-1"></i>Dikeluarkan: {{ number_format($totalExcludedChildren ?? 0) }}
+                    </span>
+                </div>
+            </div>
+        @endif
+    </form>
+</div>
+
+<!-- ========================================== -->
+<!-- TAB 1: DAFTAR BALITA GIZI KURANG -->
+<!-- ========================================== -->
+@if($tab === 'gizi_kurang')
+    @if(($overAgeActiveCount ?? 0) > 0)
+        <!-- Banner Deteksi Balita Lewat Usia 5 Tahun (>= 60 Bulan) -->
+        <div class="alert alert-danger border-0 shadow-sm rounded-4 mb-4 p-3 bg-danger bg-opacity-10 border-start border-4 border-danger">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div class="d-flex align-items-center">
+                    <div class="bg-danger text-white rounded-circle p-2 me-3 d-flex align-items-center justify-content-center shadow-sm" style="width: 48px; height: 48px; min-width: 48px;">
+                        <i class="bi bi-exclamation-triangle-fill fs-4"></i>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold text-danger mb-1">
+                            <i class="bi bi-radar me-1"></i>Deteksi Usia: Ditemukan {{ number_format($overAgeActiveCount) }} Balita Telah Melewati Batas Usia 5 Tahun (≥ 60 Bulan)
+                        </h6>
+                        <p class="small text-secondary mb-0">
+                            Sesuai standar pemantauan intervensi balita gizi kurang & stunting, anak berusia di atas 5 tahun tidak lagi masuk kriteria penerima PMT balita dan disarankan dikeluarkan dari sasaran aktif.
+                        </p>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ route('targets.index', ['tab' => 'gizi_kurang', 'age_filter' => 'over_5', 'target_status' => 'active']) }}" class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-bold">
+                        <i class="bi bi-eye-fill me-1"></i> Lihat {{ number_format($overAgeActiveCount) }} Balita &gt; 5 Thn
+                    </a>
+                    @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram() || Auth::user()->isPuskesmas())
+                        <form method="POST" action="{{ route('targets.children.bulk-exclude-over-age') }}" onsubmit="return confirm('Apakah Anda yakin ingin mengeluarkan seluruh {{ $overAgeActiveCount }} balita yang berusia di atas 5 tahun dari sasaran aktif?\n\nStatus sasaran akan diubah menjadi lewat usia dan penugasan ASN terkait akan dibebaskan.');">
+                            @csrf
+                            <button type="submit" class="btn btn-danger btn-sm rounded-pill px-3 fw-bold shadow-sm">
+                                <i class="bi bi-box-arrow-right me-1"></i> Keluarkan Semua ({{ number_format($overAgeActiveCount) }} Anak)
+                            </button>
+                        </form>
+                    @endif
+                </div>
+            </div>
+        </div>
+    @elseif(($totalExcludedChildren ?? 0) > 0 && request('age_filter') !== 'over_5')
+        <!-- Banner Deteksi Bersih -->
+        <div class="alert alert-success border-0 shadow-sm rounded-4 mb-3 p-3 bg-success bg-opacity-10 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-shield-check text-success fs-3 me-3"></i>
+                <div>
+                    <strong class="text-success">Deteksi Bersih: Tidak ada balita aktif yang melebihi batas usia 5 tahun.</strong>
+                    <div class="small text-muted">Sebanyak {{ number_format($totalExcludedChildren) }} balita telah dikeluarkan dari sasaran aktif dan tersimpan aman di riwayat sistem.</div>
+                </div>
+            </div>
+            <a href="{{ route('targets.index', ['tab' => 'gizi_kurang', 'target_status' => 'excluded']) }}" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+                <i class="bi bi-archive me-1"></i> Lihat Data Dikeluarkan ({{ number_format($totalExcludedChildren) }})
+            </a>
+        </div>
+    @endif
+
+    <div class="card card-custom p-4 shadow-sm border-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="min-width: 170px;">Nama Balita & Ortu</th>
+                        <th style="min-width: 140px;">Jenis & Usia</th>
+                        <th style="min-width: 160px;">Alamat</th>
+                        <th style="min-width: 110px;">Kelurahan</th>
+                        <th style="min-width: 110px;">Kecamatan</th>
+                        <th style="min-width: 120px;">Kabupaten</th>
+                        <th style="min-width: 110px;">Posyandu</th>
+                        <th style="min-width: 110px;">Puskesmas</th>
+                        <th style="min-width: 110px;" class="text-center">Status Dampingan</th>
+                        <th style="min-width: 200px;">ASN Pendamping</th>
+                        <th style="min-width: 120px;" class="text-center">Aksi Sasaran</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($children as $child)
+                        @php
+                            $member = $child->member;
+                            $family = $member->family ?? null;
+                            $assignedItem = $child->activeAssignmentItem;
+                            $assignedAsn = $assignedItem ? $assignedItem->assignment->asnProfile : null;
+                            $village = $family->village ?? null;
+                            $subDistrict = $village->subDistrict ?? null;
+                            $district = $subDistrict->district ?? null;
+                        @endphp
+                        <tr class="{{ $child->isExcluded() ? 'table-light opacity-75' : ($child->isOverFiveYears() ? 'bg-danger bg-opacity-10' : '') }}">
+                            <td>
+                                <div class="fw-bold text-dark">{{ $member->name ?? 'Tanpa Nama' }}</div>
+                                <small class="text-muted d-block">NIK: {{ $member->nik ?? '-' }}</small>
+                                <small class="text-secondary"><i class="bi bi-people me-1"></i>{{ $family->head_of_family_name ?? '-' }}</small>
+                            </td>
+                            <td>
+                                <div>
+                                    <span class="badge {{ ($member->gender ?? 'L') === 'L' ? 'bg-primary' : 'bg-danger' }} bg-opacity-10 {{ ($member->gender ?? 'L') === 'L' ? 'text-primary' : 'text-danger' }}">
+                                        {{ ($member->gender ?? 'L') === 'L' ? 'Laki-laki' : 'Perempuan' }}
+                                    </span>
+                                </div>
+                                <div class="mt-1">
+                                    <small class="text-muted d-block">
+                                        {{ $member->birth_date ? \Carbon\Carbon::parse($member->birth_date)->format('d M Y') : '-' }}
+                                        <strong>({{ $child->age_in_months }} Bln)</strong>
+                                    </small>
+                                    @if($child->isOverFiveYears())
+                                        <span class="badge bg-danger text-white rounded-pill px-2 py-1 mt-1 d-inline-block shadow-sm" style="font-size: 0.7rem;" title="Balita telah berusia 5 tahun ke atas (≥ 60 bulan)">
+                                            <i class="bi bi-exclamation-triangle-fill me-1"></i>Lewat 5 Thn
+                                        </span>
+                                    @endif
+                                </div>
+                                <div class="mt-1">
+                                    <span class="badge bg-warning bg-opacity-20 text-dark" style="font-size: 0.725rem;">
+                                        {{ $child->latest_underweight_status ?? 'Gizi Kurang' }}
+                                    </span>
+                                </div>
+                            </td>
+                            <td>
+                                <small class="text-dark fw-medium d-block" style="font-size: 0.8rem; line-height: 1.35;">{{ $family->clean_address ?? '-' }}</small>
+                            </td>
+                            <td>
+                                <span class="fw-bold text-dark">{{ $village->name ?? '-' }}</span>
+                            </td>
+                            <td>
+                                <span class="text-dark">{{ $subDistrict->name ?? '-' }}</span>
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary bg-opacity-10 text-dark border">{{ $district->name ?? '-' }}</span>
+                            </td>
+                            <td>
+                                <span class="badge bg-info bg-opacity-10 text-dark fw-normal"><i class="bi bi-geo-alt-fill text-primary me-1"></i>{{ $family->posyandu_name ?? '-' }}</span>
+                            </td>
+                            <td>
+                                <span class="badge bg-success bg-opacity-10 text-success fw-normal"><i class="bi bi-hospital me-1"></i>{{ $family->puskesmas_name ?? '-' }}</span>
+                            </td>
+                            <td class="text-center">
+                                @if($child->isExcluded())
+                                    <span class="badge bg-secondary p-2 rounded-2 fw-semibold">
+                                        <i class="bi bi-x-circle me-1"></i> Dikeluarkan
+                                    </span>
+                                @elseif($assignedAsn)
+                                    <span class="badge bg-danger bg-opacity-10 text-danger p-2 rounded-2 fw-semibold">
+                                        <i class="bi bi-lock-fill me-1"></i> Terpilih
+                                    </span>
+                                @else
+                                    <span class="badge bg-success bg-opacity-10 text-success p-2 rounded-2 fw-semibold">
+                                        <i class="bi bi-check-circle me-1"></i> Tersedia
+                                    </span>
+                                @endif
+                            </td>
+                            <td>
+                                @if($assignedAsn)
+                                    <div class="d-flex flex-column gap-1">
+                                        <div class="fw-bold text-dark d-flex align-items-center" style="font-size: 0.875rem;">
+                                            <i class="bi bi-person-badge-fill text-primary me-1"></i>{{ $assignedAsn->name }}
+                                        </div>
+                                        <div class="text-muted" style="font-size: 0.775rem;">
+                                            <i class="bi bi-building me-1 text-secondary"></i>{{ $assignedAsn->opd->name ?? 'OPD Pemprov Jabar' }}
+                                        </div>
+                                        @php
+                                            $phone = $assignedAsn->user->phone_number ?? $assignedAsn->phone_number ?? null;
+                                            $cleanPhone = $phone ? preg_replace('/[^0-9]/', '', $phone) : null;
+                                            $waNumber = $cleanPhone ? (str_starts_with($cleanPhone, '0') ? '62' . substr($cleanPhone, 1) : $cleanPhone) : null;
+                                        @endphp
+                                        @if($phone)
+                                            <div>
+                                                <a href="https://wa.me/{{ $waNumber }}" target="_blank" class="btn btn-outline-success btn-sm py-0 px-2 rounded-pill fw-semibold d-inline-flex align-items-center" style="font-size: 0.75rem;" title="Hubungi via WhatsApp">
+                                                    <i class="bi bi-whatsapp me-1 text-success"></i>{{ $phone }}
+                                                </a>
+                                            </div>
+                                        @else
+                                            <small class="text-muted fst-italic" style="font-size: 0.725rem;">
+                                                <i class="bi bi-telephone-x me-1"></i>No. kontak belum ada
+                                            </small>
+                                        @endif
+                                    </div>
+                                @else
+                                    <div class="d-flex flex-column gap-1">
+                                        <span class="text-muted small fst-italic">
+                                            <i class="bi bi-dash-circle text-secondary me-1"></i>Belum Ada Pendamping
+                                        </span>
+                                        @if(!$child->isExcluded())
+                                            @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram())
+                                                <a href="{{ route('allocations.index') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill text-nowrap" style="font-size: 0.75rem; width: fit-content;">
+                                                    <i class="bi bi-arrow-right-circle me-1"></i>Alokasikan
+                                                </a>
+                                            @elseif($selectedAsn && $selectedAsn->canSelectGiziKurang())
+                                                <button type="button" class="btn btn-success btn-sm py-0 px-2 rounded-pill fw-semibold text-nowrap btn-open-assign-modal" 
+                                                    style="font-size: 0.75rem;"
+                                                    data-family-id="{{ $family->id }}"
+                                                    data-target-type="child"
+                                                    data-target-id="{{ $child->id }}"
+                                                    data-target-name="👶 Balita: {{ $child->member->name }}"
+                                                    data-target-address="{{ $family->village->name ?? '-' }}, Kec. {{ $family->village->subDistrict->name ?? '-' }}">
+                                                    <i class="bi bi-plus-circle me-1"></i>Pilih Dampingan
+                                                </button>
+                                            @endif
+                                        @endif
+                                    </div>
+                                @endif
+                            </td>
+                            <td class="text-center">
+                                @if($child->isExcluded())
+                                    <div>
+                                        <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill px-2 py-1 mb-1 d-inline-block text-truncate" style="max-width: 140px; font-size: 0.7rem;" title="{{ $child->exclusion_reason }}: {{ $child->exclusion_notes }}">
+                                            <i class="bi bi-x-circle me-1"></i>{{ $child->exclusion_reason ?? 'Dikeluarkan' }}
+                                        </span>
+                                        @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram() || Auth::user()->isPuskesmas())
+                                            <form method="POST" action="{{ route('targets.children.restore', $child->id) }}" onsubmit="return confirm('Pulihkan balita {{ addslashes($member->name) }} kembali ke sasaran aktif?');">
+                                                @csrf
+                                                <button type="submit" class="btn btn-outline-success btn-sm py-0 px-2 rounded-pill fw-semibold" style="font-size: 0.725rem;">
+                                                    <i class="bi bi-arrow-counterclockwise me-1"></i> Pulihkan
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                @else
+                                    @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram() || Auth::user()->isPuskesmas())
+                                        <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 rounded-pill fw-semibold btn-open-exclude-modal shadow-sm"
+                                            style="font-size: 0.725rem;"
+                                            data-child-id="{{ $child->id }}"
+                                            data-child-name="{{ $member->name }}"
+                                            data-child-age="{{ $child->age_in_months }}"
+                                            data-is-over-age="{{ $child->isOverFiveYears() ? '1' : '0' }}"
+                                            data-assigned-asn="{{ $assignedAsn ? $assignedAsn->name : '' }}">
+                                            <i class="bi bi-box-arrow-right me-1"></i> Keluarkan
+                                        </button>
+                                    @else
+                                        <span class="text-muted small">-</span>
+                                    @endif
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="11" class="text-center py-5 text-muted">
+                                <i class="bi bi-info-circle fs-2 d-block mb-2 text-secondary"></i>
+                                Tidak ada data balita gizi kurang yang sesuai dengan kriteria filter.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mt-4">
+            {{ $children->links() }}
+        </div>
+    </div>
+
+<!-- ========================================== -->
+<!-- TAB 2: DAFTAR IBU HAMIL KEK -->
+<!-- ========================================== -->
+@else
+    <div class="card card-custom p-4 shadow-sm border-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="min-width: 170px;">Nama Ibu Hamil & Suami</th>
+                        <th style="min-width: 130px;">Kondisi Klinis</th>
+                        <th style="min-width: 160px;">Alamat</th>
+                        <th style="min-width: 110px;">Kelurahan</th>
+                        <th style="min-width: 110px;">Kecamatan</th>
+                        <th style="min-width: 120px;">Kabupaten</th>
+                        <th style="min-width: 110px;">Posyandu</th>
+                        <th style="min-width: 110px;">Puskesmas</th>
+                        <th style="min-width: 110px;" class="text-center">Status Dampingan</th>
+                        <th style="min-width: 220px;">ASN Pendamping</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($pregnantMothers as $bumil)
+                        @php
+                            $member = $bumil->member;
+                            $family = $member->family ?? null;
+                            $assignedItem = $bumil->activeAssignmentItem;
+                            $assignedAsn = $assignedItem ? $assignedItem->assignment->asnProfile : null;
+                            $village = $family->village ?? null;
+                            $subDistrict = $village->subDistrict ?? null;
+                            $district = $subDistrict->district ?? null;
+                        @endphp
+                        <tr>
+                            <td>
+                                <div class="fw-bold text-dark">{{ $member->name ?? 'Tanpa Nama' }}</div>
+                                <small class="text-muted d-block">NIK: {{ $member->nik ?? '-' }}</small>
+                                <small class="text-secondary"><i class="bi bi-person-heart me-1"></i>Suami: {{ $family->head_of_family_name ?? '-' }}</small>
+                            </td>
+                            <td>
+                                <span class="badge bg-danger bg-opacity-10 text-danger mb-1">
+                                    LiLA: <strong>{{ $bumil->initial_lila ?? '-' }} cm</strong> (&lt; 23.5)
+                                </span>
+                                <small class="text-muted d-block">
+                                    HPHT: {{ $bumil->hpht ? \Carbon\Carbon::parse($bumil->hpht)->format('d M Y') : '-' }}
+                                </small>
+                                <small class="text-muted d-block">
+                                    HPL: {{ $bumil->hpl ? \Carbon\Carbon::parse($bumil->hpl)->format('d M Y') : '-' }}
+                                </small>
+                            </td>
+                            <td>
+                                <small class="text-dark fw-medium d-block" style="font-size: 0.8rem; line-height: 1.35;">{{ $family->clean_address ?? '-' }}</small>
+                            </td>
+                            <td>
+                                <span class="fw-bold text-dark">{{ $village->name ?? '-' }}</span>
+                            </td>
+                            <td>
+                                <span class="text-dark">{{ $subDistrict->name ?? '-' }}</span>
+                            </td>
+                            <td>
+                                <span class="badge bg-secondary bg-opacity-10 text-dark border">{{ $district->name ?? '-' }}</span>
+                            </td>
+                            <td>
+                                <span class="badge bg-info bg-opacity-10 text-dark fw-normal"><i class="bi bi-geo-alt-fill text-primary me-1"></i>{{ $family->posyandu_name ?? '-' }}</span>
+                            </td>
+                            <td>
+                                <span class="badge bg-success bg-opacity-10 text-success fw-normal"><i class="bi bi-hospital me-1"></i>{{ $family->puskesmas_name ?? '-' }}</span>
+                            </td>
+                            <td class="text-center">
+                                @if($assignedAsn)
+                                    <span class="badge bg-danger bg-opacity-10 text-danger p-2 rounded-2 fw-semibold">
+                                        <i class="bi bi-lock-fill me-1"></i> Terpilih
+                                    </span>
+                                @else
+                                    <span class="badge bg-success bg-opacity-10 text-success p-2 rounded-2 fw-semibold">
+                                        <i class="bi bi-check-circle me-1"></i> Tersedia
+                                    </span>
+                                @endif
+                            </td>
+                            <td>
+                                @if($assignedAsn)
+                                    <div class="d-flex flex-column gap-1">
+                                        <div class="fw-bold text-dark d-flex align-items-center" style="font-size: 0.875rem;">
+                                            <i class="bi bi-person-badge-fill text-primary me-1"></i>{{ $assignedAsn->name }}
+                                        </div>
+                                        <div class="text-muted" style="font-size: 0.775rem;">
+                                            <i class="bi bi-building me-1 text-secondary"></i>{{ $assignedAsn->opd->name ?? 'OPD Pemprov Jabar' }}
+                                        </div>
+                                        @php
+                                            $phone = $assignedAsn->user->phone_number ?? $assignedAsn->phone_number ?? null;
+                                            $cleanPhone = $phone ? preg_replace('/[^0-9]/', '', $phone) : null;
+                                            $waNumber = $cleanPhone ? (str_starts_with($cleanPhone, '0') ? '62' . substr($cleanPhone, 1) : $cleanPhone) : null;
+                                        @endphp
+                                        @if($phone)
+                                            <div>
+                                                <a href="https://wa.me/{{ $waNumber }}" target="_blank" class="btn btn-outline-success btn-sm py-0 px-2 rounded-pill fw-semibold d-inline-flex align-items-center" style="font-size: 0.75rem;" title="Hubungi via WhatsApp">
+                                                    <i class="bi bi-whatsapp me-1 text-success"></i>{{ $phone }}
+                                                </a>
+                                            </div>
+                                        @else
+                                            <small class="text-muted fst-italic" style="font-size: 0.725rem;">
+                                                <i class="bi bi-telephone-x me-1"></i>No. kontak belum ada
+                                            </small>
+                                        @endif
+                                    </div>
+                                @else
+                                    <div class="d-flex flex-column gap-1">
+                                        <span class="text-muted small fst-italic">
+                                            <i class="bi bi-dash-circle text-secondary me-1"></i>Belum Ada Pendamping
+                                        </span>
+                                        @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram())
+                                            <a href="{{ route('allocations.index') }}" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill text-nowrap" style="font-size: 0.75rem; width: fit-content;">
+                                                <i class="bi bi-arrow-right-circle me-1"></i>Alokasikan
+                                            </a>
+                                        @elseif($selectedAsn && $selectedAsn->canSelectBumilKek())
+                                            <button type="button" class="btn btn-success btn-sm py-0 px-2 rounded-pill fw-semibold text-nowrap btn-open-assign-modal" 
+                                                style="font-size: 0.75rem;"
+                                                data-family-id="{{ $family->id }}"
+                                                data-target-type="pregnant_mother"
+                                                data-target-id="{{ $bumil->id }}"
+                                                data-target-name="🤰 Bumil: {{ $bumil->member->name }}"
+                                                data-target-address="{{ $family->village->name ?? '-' }}, Kec. {{ $family->village->subDistrict->name ?? '-' }}">
+                                                <i class="bi bi-plus-circle me-1"></i>Pilih Dampingan
+                                            </button>
+                                        @endif
+                                    </div>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="10" class="text-center py-5 text-muted">
+                                <i class="bi bi-info-circle fs-2 d-block mb-2 text-secondary"></i>
+                                Tidak ada data ibu hamil KEK yang sesuai dengan kriteria filter.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mt-4">
+            {{ $pregnantMothers->links() }}
+        </div>
+    </div>
+@endif
+
+<!-- Modal Upload Tambahan Data Sasaran Excel (Poin 4 Rapat) -->
+<div class="modal fade" id="modalUploadExcel" tabindex="-1" aria-labelledby="modalUploadExcelLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form action="{{ route('targets.upload-excel') }}" method="POST" enctype="multipart/form-data">
+                @csrf
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title fw-bold" id="modalUploadExcelLabel">
+                        <i class="bi bi-file-earmark-arrow-up me-2"></i> Upload Tambahan Data Sasaran
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="p-3 mb-3 bg-light rounded-3 border">
+                        <strong class="d-block text-dark mb-1"><i class="bi bi-file-earmark-excel text-success me-1"></i> Unduh Format Template Excel:</strong>
+                        <div class="small text-muted mb-2">Pilih template sesuai sasaran yang akan Anda input ke database:</div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a href="{{ route('admin.import.template', ['type' => 'balita']) }}" class="btn btn-outline-success btn-sm rounded-pill px-3 fw-bold">
+                                <i class="bi bi-download me-1"></i> Template Balita (.xlsx)
+                            </a>
+                            <a href="{{ route('admin.import.template', ['type' => 'bumil']) }}" class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-bold">
+                                <i class="bi bi-download me-1"></i> Template Bumil KEK (.xlsx)
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-dark">Pilih Kategori Sasaran Excel:</label>
+                        <select name="target_type" class="form-select" required>
+                            <option value="gizi_kurang" {{ $tab === 'gizi_kurang' ? 'selected' : '' }}>👶 Balita Gizi Kurang</option>
+                            <option value="bumil_kek" {{ $tab === 'bumil_kek' ? 'selected' : '' }}>🤰 Ibu Hamil KEK (Kurang Energi Kronis)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold text-dark">Pilih File Excel / CSV (.xlsx / .xls / .csv):</label>
+                        <input type="file" name="excel_file" class="form-control" accept=".xlsx,.xls,.csv" required>
+                        <small class="text-muted d-block mt-1">
+                            *Format kolom otomatis mengenali: Nama, NIK, Tgl Lahir/HPHT, Kab/Kota, Kec, Desa, Alamat.
+                        </small>
+                    </div>
+
+                    <div class="p-3 bg-light rounded-3 border small">
+                        <strong><i class="bi bi-info-circle text-primary me-1"></i> Catatan Integrasi:</strong>
+                        <ul class="mb-0 ps-3 mt-1 text-muted">
+                            <li>Data yang diunggah akan otomatis terhubung ke sistem wilayah Jawa Barat.</li>
+                            <li>Keluarga dan sasaran baru dapat langsung dipilih oleh ASN sesuai domisili tempat tinggalnya.</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success rounded-pill px-4 fw-bold shadow-sm">
+                        <i class="bi bi-cloud-arrow-up me-1"></i> Mulai Impor Data
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Keluarkan Balita dari Sasaran (Single Action) -->
+<div class="modal fade" id="modalExcludeChild" tabindex="-1" aria-labelledby="modalExcludeChildLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form id="formExcludeChild" method="POST" action="">
+                @csrf
+                <div class="modal-header bg-danger text-white py-3">
+                    <h6 class="modal-title fw-bold" id="modalExcludeChildLabel">
+                        <i class="bi bi-box-arrow-right me-2"></i>Keluarkan dari Sasaran Aktif
+                    </h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4 text-start">
+                    <div class="p-3 bg-light rounded-3 mb-3 border">
+                        <div class="d-flex align-items-center mb-1">
+                            <span class="fs-4 me-2">👶</span>
+                            <div>
+                                <strong id="exclude_child_name" class="text-dark fs-6">-</strong>
+                                <div class="text-muted small" id="exclude_child_age_label">-</div>
+                            </div>
+                        </div>
+                        <div id="exclude_over_age_alert" class="alert alert-danger border-0 p-2 mt-2 mb-0 small d-none">
+                            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                            <strong>Deteksi Usia (≥ 5 Tahun):</strong> Balita ini telah berusia ≥ 60 bulan sehingga tidak lagi memenuhi kriteria sasaran balita dampingan PMT.
+                        </div>
+                        <div id="exclude_assigned_asn_alert" class="alert alert-info border-0 p-2 mt-2 mb-0 small d-none">
+                            <i class="bi bi-info-circle-fill me-1 text-primary"></i>
+                            <strong>Perhatian:</strong> Balita ini sedang didampingi ASN: <span id="exclude_assigned_asn_name" class="fw-bold">-</span>. Mengeluarkan sasaran ini akan otomatis menyelesaikan penugasan terkait.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-dark small">Alasan Dikeluarkan dari Sasaran <span class="text-danger">*</span></label>
+                        <select name="reason" id="exclude_reason_select" class="form-select form-select-sm" required>
+                            <option value="Telah melewati batas usia balita 5 tahun (≥ 60 bulan)">Telah melewati batas usia balita 5 tahun (≥ 60 bulan)</option>
+                            <option value="Lulus / Kondisi Gizi Sudah Normal / Mandiri">Lulus / Kondisi Gizi Sudah Normal / Mandiri</option>
+                            <option value="Pindah Domisili ke Luar Daerah">Pindah Domisili ke Luar Daerah</option>
+                            <option value="Meninggal Dunia">Meninggal Dunia</option>
+                            <option value="Data Duplikat / Tidak Ditemukan">Data Duplikat / Tidak Ditemukan</option>
+                            <option value="Menolak Pendampingan">Menolak Pendampingan</option>
+                            <option value="Lainnya">Alasan Lainnya</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-dark small">Catatan Tambahan (Opsional)</label>
+                        <textarea name="notes" class="form-control form-control-sm" rows="3" placeholder="Tambahkan keterangan atau nomor verifikasi jika ada..."></textarea>
+                    </div>
+
+                    <div class="alert alert-light border small text-muted mb-0">
+                        <i class="bi bi-shield-check text-success me-1"></i> Data yang dikeluarkan tetap tercatat di sistem riwayat audit dan dapat dipulihkan sewaktu-waktu.
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-sm btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-sm btn-danger rounded-pill px-4 fw-bold">
+                        <i class="bi bi-box-arrow-right me-1"></i> Ya, Keluarkan Sasaran
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@if($selectedAsn)
+<!-- Modal Konfirmasi Pemilihan Sasaran & Penentuan Tanggal Mulai dan Selesai oleh ASN -->
+<div class="modal fade" id="modalAssignWithDates" tabindex="-1" aria-labelledby="modalAssignWithDatesLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light">
+                <h6 class="modal-title fw-bold" id="modalAssignWithDatesLabel">
+                    <i class="bi bi-calendar-check text-success me-2"></i>Tentukan Periode Pendampingan
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ route('allocations.manual-assign') }}" method="POST">
+                @csrf
+                <input type="hidden" name="asn_profile_id" value="{{ $selectedAsn->id }}">
+                <input type="hidden" name="family_id" id="assign_family_id">
+                <input type="hidden" name="target_type" id="assign_target_type">
+                <input type="hidden" name="target_id" id="assign_target_id">
+
+                <div class="modal-body p-4 text-start">
+                    <div class="alert alert-info py-2 px-3 small mb-3">
+                        <i class="bi bi-info-circle me-1"></i> Sebagai ASN Pendamping, Anda dapat menentukan sendiri tanggal mulai dan tanggal selesai pendampingan sasaran ini.
+                    </div>
+
+                    <div class="p-3 bg-light rounded-3 mb-3 border">
+                        <div class="small text-muted mb-1">Sasaran yang Dipilih:</div>
+                        <div class="fw-bold text-dark" id="assign_target_name">-</div>
+                        <small class="text-secondary d-block" id="assign_target_address"><i class="bi bi-geo-alt text-danger me-1"></i>-</small>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="assign_start_date" class="form-label small fw-bold text-dark">
+                                <i class="bi bi-calendar-plus text-primary me-1"></i>Tanggal Mulai:
+                            </label>
+                            <input type="date" class="form-control" id="assign_start_date" name="start_date" 
+                                value="{{ date('Y-m-d') }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="assign_end_date" class="form-label small fw-bold text-dark">
+                                <i class="bi bi-flag-fill text-danger me-1"></i>Tanggal Selesai:
+                            </label>
+                            <input type="date" class="form-control" id="assign_end_date" name="end_date" 
+                                value="{{ date('Y-m-d', strtotime('+3 months')) }}" required>
+                        </div>
+                    </div>
+
+                    <!-- Shortcut Pilihan Cepat Durasi -->
+                    <div class="mt-3">
+                        <label class="form-label small text-muted mb-1 d-block">Pilihan Cepat Durasi Pendampingan:</label>
+                        <div class="btn-group btn-group-sm w-100" role="group">
+                            <button type="button" class="btn btn-outline-secondary" onclick="setQuickAssignDuration(1)">1 Bulan</button>
+                            <button type="button" class="btn btn-outline-secondary active" onclick="setQuickAssignDuration(3)">3 Bulan (Standar)</button>
+                            <button type="button" class="btn btn-outline-secondary" onclick="setQuickAssignDuration(6)">6 Bulan</button>
+                        </div>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">*Atau pilih tanggal langsung melalui kalender di atas.</small>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-sm btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-sm btn-success rounded-pill px-4 fw-bold">
+                        <i class="bi bi-check2-circle me-1"></i> Kunci Pendampingan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endif
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Modal Assign Dates
+    const assignModalEl = document.getElementById('modalAssignWithDates');
+    if (assignModalEl) {
+        const assignModal = new bootstrap.Modal(assignModalEl);
+        document.querySelectorAll('.btn-open-assign-modal').forEach(function(btn) {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                document.getElementById('assign_family_id').value = this.getAttribute('data-family-id') || '';
+                document.getElementById('assign_target_type').value = this.getAttribute('data-target-type') || '';
+                document.getElementById('assign_target_id').value = this.getAttribute('data-target-id') || '';
+                document.getElementById('assign_target_name').innerText = this.getAttribute('data-target-name') || '-';
+                document.getElementById('assign_target_address').innerText = this.getAttribute('data-target-address') || '-';
+                
+                const today = new Date();
+                const yyyy = today.getFullYear();
+                const mm = String(today.getMonth() + 1).padStart(2, '0');
+                const dd = String(today.getDate()).padStart(2, '0');
+                document.getElementById('assign_start_date').value = `${yyyy}-${mm}-${dd}`;
+                setQuickAssignDuration(3);
+
+                assignModal.show();
+            });
+        });
+    }
+
+    // Modal Exclude Child Target
+    const excludeModalEl = document.getElementById('modalExcludeChild');
+    if (excludeModalEl) {
+        const excludeModal = new bootstrap.Modal(excludeModalEl);
+        document.querySelectorAll('.btn-open-exclude-modal').forEach(function(btn) {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                const childId = this.getAttribute('data-child-id');
+                const childName = this.getAttribute('data-child-name') || '-';
+                const childAge = this.getAttribute('data-child-age') || '0';
+                const isOverAge = this.getAttribute('data-is-over-age') === '1';
+                const assignedAsn = this.getAttribute('data-assigned-asn') || '';
+
+                document.getElementById('formExcludeChild').action = `{{ url('/sasaran/balita') }}/${childId}/keluarkan`;
+                document.getElementById('exclude_child_name').innerText = childName;
+                document.getElementById('exclude_child_age_label').innerText = `Usia saat ini: ${childAge} Bulan`;
+
+                const overAgeAlert = document.getElementById('exclude_over_age_alert');
+                const reasonSelect = document.getElementById('exclude_reason_select');
+                if (isOverAge) {
+                    overAgeAlert.classList.remove('d-none');
+                    reasonSelect.value = 'Telah melewati batas usia balita 5 tahun (≥ 60 bulan)';
+                } else {
+                    overAgeAlert.classList.add('d-none');
+                    reasonSelect.value = 'Lulus / Kondisi Gizi Sudah Normal / Mandiri';
+                }
+
+                const asnAlert = document.getElementById('exclude_assigned_asn_alert');
+                const asnNameSpan = document.getElementById('exclude_assigned_asn_name');
+                if (assignedAsn) {
+                    asnAlert.classList.remove('d-none');
+                    asnNameSpan.innerText = assignedAsn;
+                } else {
+                    asnAlert.classList.add('d-none');
+                }
+
+                excludeModal.show();
+            });
+        });
+    }
+});
+
+function setQuickAssignDuration(months) {
+    const startInput = document.getElementById('assign_start_date');
+    const endInput = document.getElementById('assign_end_date');
+    if (!startInput || !endInput) return;
+    
+    let startDate = startInput.value ? new Date(startInput.value) : new Date();
+    let endDate = new Date(startDate);
+    endDate.setMonth(endDate.getMonth() + parseInt(months));
+    
+    const yyyy = endDate.getFullYear();
+    const mm = String(endDate.getMonth() + 1).padStart(2, '0');
+    const dd = String(endDate.getDate()).padStart(2, '0');
+    endInput.value = `${yyyy}-${mm}-${dd}`;
+}
+</script>
+@endsection
