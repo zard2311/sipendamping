@@ -1,0 +1,95 @@
+# .dockerignore — file yang TIDAK ikut ke dalam Docker image
+# Menjaga image tetap kecil dan tidak bocor data sensitif
+
+# ===================
+# Sensitif / Rahasia
+# ===================
+.env
+.env.*
+!.env.example
+*.key
+auth.json
+
+# =====================
+# Dependencies (di-install saat build)
+# =====================
+/vendor
+/node_modules
+
+# =====================
+# Output build
+# =====================
+/public/build
+/public/hot
+
+# =====================
+# Database lokal
+# =====================
+database/*.sqlite
+database/*.sqlite-shm
+database/*.sqlite-wal
+database/*.sqlite.backup*
+
+# =====================
+# Storage & cache (runtime — di luar image)
+# =====================
+/storage/app/public/*
+/storage/framework/cache/data/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/storage/logs/*
+
+# =====================
+# Git
+# =====================
+.git
+.gitignore
+.gitattributes
+
+# =====================
+# CI/CD & Docker
+# =====================
+.gitlab-ci.yml
+.kubernetes/
+
+# =====================
+# Development tools
+# =====================
+.editorconfig
+.phpunit.result.cache
+.phpunit.cache/
+phpunit.xml
+.idea/
+.vscode/
+.nova/
+.zed/
+.fleet/
+
+# =====================
+# File lokal / OS
+# =====================
+.DS_Store
+Thumbs.db
+*.log
+
+# =====================
+# File bahan & dokumen (tidak perlu masuk image)
+# =====================
+"BAHAN DATABASE"/
+DOKUMEN/
+*.xls
+*.xlsx
+
+# =====================
+# Script utilitas (hanya untuk lokal/import data)
+# =====================
+*.py
+check_all_system_features.php
+seed_demo_assignments.php
+import_*.php
+
+# =====================
+# Homestead
+# =====================
+Homestead.json
+Homestead.yaml

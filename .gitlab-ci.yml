@@ -1,0 +1,46 @@
+# ============================================================
+# .gitlab-ci.yml — SIPENDAMPING CI/CD Pipeline
+# Platform: Diskominfo Jabar (leuit.jabarprov.go.id)
+# Registry: registry.jabar.io
+# ============================================================
+
+# Skip pipeline jika perubahan hanya di .kubernetes/
+# (menghindari loop dari commit GitOps)
+workflow:
+  rules:
+    - changes:
+        - ".kubernetes/**/*"
+      when: never
+    - when: always
+
+stages:
+  - build
+  - deploy
+
+variables:
+  CI_REGISTRY: registry.jabar.io
+  # GANTI <group> dengan nama grup Anda di Harbor, mis: diskes
+  CI_REGISTRY_IMAGE: registry.jabar.io/diskes/sipendamping
+
+# ------------------------------------------------------------
+# Stage 1: Build container image & push ke Harbor
+# ------------------------------------------------------------
+include:
+  - component: $CI_SERVER_FQDN/components/autoci/build-docker-image@v0.2.1
+    inputs:
+      image: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+      push: true
+      cache: true
+      # Dockerfile ada di root repo (default)
+
+  # ------------------------------------------------------------
+  # Stage 2: Update image tag di values.yaml (GitOps commit)
+  # ------------------------------------------------------------
+  - component: $CI_SERVER_FQDN/components/autoci/deploy-yaml-update@v0.2.1
+    inputs:
+      stage: deploy
+      files: .kubernetes/development/values.yaml
+      expression: '.image.tag = "$CI_COMMIT_SHORT_SHA"'
+      commit: true
+      manifests_branch: $CI_DEFAULT_BRANCH
+      commit_message: "ci: release $CI_COMMIT_SHORT_SHA [skip ci]"

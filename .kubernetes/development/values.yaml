@@ -1,0 +1,141 @@
+# ==============================================================================
+# .kubernetes/development/values.yaml
+# Helm values untuk SIPENDAMPING — environment: development/staging
+# Chart: oci://registry.jabar.io/helm-charts/apps-generic
+# ==============================================================================
+#
+# CATATAN UNTUK DEVELOPER:
+#   - Ganti <service>.jabar.io dengan domain yang diberikan Diskominfo
+#   - Kolom `image.tag` diperbarui otomatis oleh pipeline CI/CD (jangan edit manual)
+#   - Untuk production, buat .kubernetes/production/values.yaml dengan replicas: 2+
+# ==============================================================================
+
+replicas: 1
+
+image:
+  # GANTI diskes/sipendamping dengan jalur Harbor Anda (sama dengan CI_REGISTRY_IMAGE)
+  repository: registry.jabar.io/diskes/sipendamping
+  pullPolicy: Always
+  # Tag ini akan diisi otomatis oleh pipeline CI/CD (AutoCI deploy-yaml-update)
+  tag: latest
+
+imagePullSecrets:
+  - name: harbor-registry
+
+service:
+  type: ClusterIP
+  # HARUS sama dengan port Nginx dalam container (lihat docker/nginx.conf)
+  port: 8080
+
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: sipendamping.jabar.io   # GANTI dengan domain yang diberikan Diskominfo
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  tls:
+    - secretName: jabar-io-tls
+      hosts:
+        - sipendamping.jabar.io     # GANTI dengan domain yang diberikan Diskominfo
+
+# Health check — Laravel 11 menyediakan /up secara bawaan
+livenessProbe:
+  httpGet:
+    path: /up
+    port: http
+  initialDelaySeconds: 30
+  periodSeconds: 15
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /up
+    port: http
+  initialDelaySeconds: 15
+  periodSeconds: 10
+  failureThreshold: 3
+
+# Resource requests & limits
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+# Strategi Recreate karena aplikasi pakai SQLite (satu penulis sekaligus)
+# Jika sudah migrasi ke MySQL/PostgreSQL, ubah ke: strategy: {}
+strategy:
+  type: Recreate
+
+# Persistent storage untuk SQLite database & storage Laravel
+volumes:
+  - name: sipendamping-data
+    persistentVolumeClaim:
+      claimName: sipendamping-data
+
+volumeMounts:
+  - name: sipendamping-data
+    mountPath: /var/www/html/database
+    subPath: database
+  - name: sipendamping-data
+    mountPath: /var/www/html/storage/app
+    subPath: storage
+
+# Variabel environment non-rahasia (konfigurasi umum)
+# Untuk variabel rahasia (APP_KEY, DB_PASSWORD, dll) gunakan envForm + Secret/Vault
+env:
+  - name: APP_NAME
+    value: "SIPENDAMPING"
+  - name: APP_ENV
+    value: "production"
+  - name: APP_DEBUG
+    value: "false"
+  - name: APP_URL
+    value: "https://sipendamping.jabar.io"  # GANTI sesuai domain
+  - name: LOG_CHANNEL
+    value: "stderr"
+  - name: LOG_LEVEL
+    value: "info"
+  - name: DB_CONNECTION
+    value: "sqlite"
+  - name: DB_DATABASE
+    value: "/var/www/html/database/database.sqlite"
+  - name: SESSION_DRIVER
+    value: "file"
+  - name: CACHE_STORE
+    value: "file"
+  - name: QUEUE_CONNECTION
+    value: "sync"
+  - name: FILESYSTEM_DISK
+    value: "local"
+
+# Variabel rahasia dari Kubernetes Secret
+# Secret harus dibuat tim Diskominfo atau via Vault ExternalSecret
+envForm:
+  - secretRef:
+      name: sipendamping-secret-env
+
+# Resource tambahan: Secret env (placeholder — isi sesuai kebutuhan)
+# Tim platform Diskominfo akan membantu setup Vault/Secret
+extraObjects:
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: sipendamping-data
+    spec:
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 5Gi
+
+# Security context — jalankan sebagai non-root (best practice Kubernetes)
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 82      # www-data di Alpine
+  runAsGroup: 82
+  fsGroup: 82
