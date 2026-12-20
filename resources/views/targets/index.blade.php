@@ -283,7 +283,7 @@
                                     @endif
                                 </div>
                                 <div class="mt-1">
-                                    <span class="badge bg-warning bg-opacity-20 text-dark" style="font-size: 0.725rem;">
+                                    <span class="badge bg-warning bg-opacity-25 text-dark" style="font-size: 0.725rem;">
                                         {{ $child->latest_underweight_status ?? 'Gizi Kurang' }}
                                     </span>
                                 </div>

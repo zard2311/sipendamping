@@ -1156,7 +1156,7 @@
                 <i class="bi bi-quote quote-icon-bg"></i>
                 <div class="row align-items-center position-relative z-1">
                     <div class="col-lg-8">
-                        <span class="badge bg-warning bg-opacity-20 text-warning border border-warning border-opacity-40 px-3 py-1.5 rounded-pill fw-bold text-uppercase small mb-3">
+                        <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-40 px-3 py-1.5 rounded-pill fw-bold text-uppercase small mb-3">
                             <i class="bi bi-stars me-1"></i> Pesan Moral & Filosofi Keseluruhan
                         </span>
                         <blockquote class="display-6 font-heading fw-bold mb-3" style="line-height: 1.35; font-size: 1.85rem;">

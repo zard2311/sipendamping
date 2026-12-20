@@ -34,7 +34,7 @@
 
 <!-- Banner Privasi & Akses Wilayah -->
 <div class="alert alert-success d-flex align-items-center mb-4 border-0 shadow-sm rounded-4 p-3" style="background: linear-gradient(135deg, #0b4f3a 0%, #00875a 100%); color: #ffffff;">
-    <div class="bg-white bg-opacity-20 p-2 rounded-circle me-3 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
+    <div class="bg-white bg-opacity-25 p-2 rounded-circle me-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px;">
         <i class="bi bi-shield-check text-warning fs-4"></i>
     </div>
     <div class="flex-grow-1">
@@ -154,7 +154,7 @@
                                 LiLA: <strong>{{ $bumil->initial_lila }} cm</strong> &bull; Suami: {{ $bumil->member->family->head_of_family_name ?? '-' }} &bull; Desa: {{ $bumil->member->family->village->name ?? '-' }}
                             </small>
                         </div>
-                        <span class="badge bg-warning bg-opacity-20 text-dark px-2 py-1">
+                        <span class="badge bg-warning bg-opacity-25 text-dark px-2 py-1">
                             Bumil KEK
                         </span>
                     </div>
@@ -220,7 +220,7 @@
                             </div>
                         </td>
                         <td class="text-center">
-                            <span class="badge bg-warning bg-opacity-20 text-dark fw-bold px-3 py-2">
+                            <span class="badge bg-warning bg-opacity-25 text-dark fw-bold px-3 py-2">
                                 🥚 {{ $asgn->eggDistributions->sum('quantity_given') }} Butir
                             </span>
                         </td>

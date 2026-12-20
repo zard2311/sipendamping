@@ -138,7 +138,7 @@
                                         </form>
                                     </div>
                                 @else
-                                    <span class="badge bg-warning bg-opacity-20 text-dark border border-warning-subtle px-2 py-1 rounded-pill" style="font-size: 0.72rem;">
+                                    <span class="badge bg-warning bg-opacity-25 text-dark border border-warning-subtle px-2 py-1 rounded-pill" style="font-size: 0.72rem;">
                                         <i class="bi bi-clock-history me-1"></i> Belum Divalidasi
                                     </span>
                                     <button type="button" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1 fw-semibold text-nowrap mt-1" style="font-size: 0.75rem;" data-bs-toggle="modal" data-bs-target="#modalValidasi{{ $assign->id }}">
@@ -227,7 +227,7 @@
                                             Sesuai target berjalan (Hari ke-{{ $eggStatus['days_elapsed'] }})
                                         </div>
                                     @else
-                                        <span class="badge bg-warning bg-opacity-20 text-dark border border-warning-subtle px-2 py-1 rounded-pill" style="font-size: 0.75rem;">
+                                        <span class="badge bg-warning bg-opacity-25 text-dark border border-warning-subtle px-2 py-1 rounded-pill" style="font-size: 0.75rem;">
                                             🥚 <strong>{{ $totalTelurSasaran }}</strong> Butir Diberikan
                                         </span>
                                     @endif

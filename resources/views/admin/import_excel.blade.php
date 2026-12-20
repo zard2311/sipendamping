@@ -85,7 +85,7 @@
                         <h2 class="fw-bold m-0 my-1">{{ number_format($totalChildren, 0, ',', '.') }}</h2>
                         <small class="opacity-75">Gizi Kurang & Stunting</small>
                     </div>
-                    <div class="rounded-circle bg-white bg-opacity-20 p-3 d-flex align-items-center justify-content-center" style="width: 56px; height: 56px;">
+                    <div class="rounded-circle bg-white bg-opacity-25 p-3 d-flex align-items-center justify-content-center flex-shrink-0 ms-2" style="width: 56px; height: 56px;">
                         <i class="bi bi-person-hearts fs-3"></i>
                     </div>
                 </div>
@@ -99,7 +99,7 @@
                         <h2 class="fw-bold m-0 my-1">{{ number_format($totalPregnant, 0, ',', '.') }}</h2>
                         <small class="opacity-75">Bumil KEK & Anemia</small>
                     </div>
-                    <div class="rounded-circle bg-white bg-opacity-20 p-3 d-flex align-items-center justify-content-center" style="width: 56px; height: 56px;">
+                    <div class="rounded-circle bg-white bg-opacity-25 p-3 d-flex align-items-center justify-content-center flex-shrink-0 ms-2" style="width: 56px; height: 56px;">
                         <i class="bi bi-heart-pulse-fill fs-3"></i>
                     </div>
                 </div>
@@ -113,7 +113,7 @@
                         <h2 class="fw-bold m-0 my-1">{{ number_format($totalAsn, 0, ',', '.') }}</h2>
                         <small class="opacity-75">Pegawai Terdaftar</small>
                     </div>
-                    <div class="rounded-circle bg-white bg-opacity-20 p-3 d-flex align-items-center justify-content-center" style="width: 56px; height: 56px;">
+                    <div class="rounded-circle bg-white bg-opacity-25 p-3 d-flex align-items-center justify-content-center flex-shrink-0 ms-2" style="width: 56px; height: 56px;">
                         <i class="bi bi-person-badge-fill fs-3"></i>
                     </div>
                 </div>
@@ -127,7 +127,7 @@
                         <h2 class="fw-bold m-0 my-1">{{ number_format($totalVillages, 0, ',', '.') }}</h2>
                         <small class="opacity-75">Wilayah Sasaran Masuk</small>
                     </div>
-                    <div class="rounded-circle bg-white bg-opacity-20 p-3 d-flex align-items-center justify-content-center" style="width: 56px; height: 56px;">
+                    <div class="rounded-circle bg-white bg-opacity-25 p-3 d-flex align-items-center justify-content-center flex-shrink-0 ms-2" style="width: 56px; height: 56px;">
                         <i class="bi bi-geo-alt-fill fs-3"></i>
                     </div>
                 </div>

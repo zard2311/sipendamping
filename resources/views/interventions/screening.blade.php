@@ -8,7 +8,7 @@
     <div class="card-body p-4 p-md-5 position-relative">
         <div class="row align-items-center">
             <div class="col-lg-8">
-                <div class="d-inline-flex align-items-center bg-white bg-opacity-20 px-3 py-1 rounded-pill mb-3">
+                <div class="d-inline-flex align-items-center bg-white bg-opacity-25 px-3 py-1 rounded-pill mb-3">
                     <span class="badge bg-warning text-dark fw-bold me-2 px-2 py-1">AKSI</span>
                     <span class="small fw-semibold">Aksi Sayang Ibu Hamil dan Balita — Jabar Istimewa</span>
                 </div>
