@@ -357,6 +357,22 @@ class MasterAdminController extends Controller
     }
 
     /**
+     * Rollback / Batalkan Batch Impor Sasaran Terbaru
+     */
+    public function rollbackImport(Request $request, AuditLog $auditLog, ExcelImportService $excelService)
+    {
+        $result = $excelService->rollbackSasaranBatch($auditLog);
+
+        if ($result['status']) {
+            return redirect()->route('admin.import.index')
+                ->with('status', $result['message']);
+        }
+
+        return redirect()->route('admin.import.index')
+            ->with('error', $result['message'] ?? 'Gagal melakukan rollback batch impor.');
+    }
+
+    /**
      * Kelola Seluruh Akun User & Reset Password (Admin & Super Admin)
      */
     public function manageUsers(Request $request)

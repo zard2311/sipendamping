@@ -696,6 +696,7 @@
                                     <th>Nama File</th>
                                     <th>Pengguna</th>
                                     <th>Keterangan</th>
+                                    <th class="text-center">Rollback</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -705,6 +706,8 @@
                                         if (!$uploadedName && preg_match('/Impor Excel (?:Sasaran|ASN) \(([^)]+)\)/', (string) $log->description, $m)) {
                                             $uploadedName = $m[1];
                                         }
+                                        $hasBatch = !empty($log->new_values['batch_id']);
+                                        $isRolledBack = !empty($log->new_values['rolled_back_at']);
                                     @endphp
                                     <tr>
                                         <td>{{ $log->created_at->format('d/m/Y H:i') }} WIB</td>
@@ -726,6 +729,22 @@
                                         </td>
                                         <td>{{ $log->user->name ?? 'Administrator' }}</td>
                                         <td class="text-muted">{{ $log->description }}</td>
+                                        <td class="text-center">
+                                            @if($log->action === 'IMPORT_EXCEL_SASARAN' && $isRolledBack)
+                                                <span class="badge bg-secondary bg-opacity-10 text-secondary border">
+                                                    <i class="bi bi-check2 me-1"></i>Sudah Di-rollback
+                                                </span>
+                                            @elseif($log->action === 'IMPORT_EXCEL_SASARAN' && $hasBatch)
+                                                <form method="POST" action="{{ route('admin.import.rollback', $log->id) }}" class="d-inline" onsubmit="return confirm('PERINGATAN: Yakin ingin membatalkan & menghapus seluruh data sasaran dari impor {{ $uploadedName ?? 'ini' }}?');">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold">
+                                                        <i class="bi bi-arrow-counterclockwise me-1"></i> Rollback
+                                                    </button>
+                                                </form>
+                                            @else
+                                                <span class="text-muted small">-</span>
+                                            @endif
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>

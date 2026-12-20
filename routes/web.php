@@ -138,5 +138,6 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/import-excel/bumil', [\App\Http\Controllers\Admin\MasterAdminController::class, 'importBumil'])->name('import.bumil');
         Route::post('/import-excel/sasaran', [\App\Http\Controllers\Admin\MasterAdminController::class, 'importSasaran'])->name('import.sasaran');
         Route::post('/import-excel/asn', [\App\Http\Controllers\Admin\MasterAdminController::class, 'importAsn'])->name('import.asn');
+        Route::post('/import-excel/rollback/{auditLog}', [\App\Http\Controllers\Admin\MasterAdminController::class, 'rollbackImport'])->name('import.rollback');
     });
 });

@@ -2,10 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
+use App\Models\Child;
+use App\Models\Family;
+use App\Models\FamilyMember;
 use App\Models\Jabatan;
 use App\Models\Opd;
 use App\Models\User;
 use App\Models\AsnProfile;
+use App\Models\District;
+use App\Models\SubDistrict;
+use App\Models\Village;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -97,5 +104,77 @@ class ExecutiveMonitoringAndAdminFeatureTest extends TestCase
             ->assertRedirect();
 
         $this->assertSoftDeleted('users', ['id' => $asnUser->id]);
+    }
+
+    public function test_admin_can_rollback_sasaran_import_batch(): void
+    {
+        $admin = User::create([
+            'name' => 'Super Admin',
+            'email' => 'sa_rb@test.local',
+            'password' => Hash::make('StrongPass@2026!'),
+            'role' => 'super_admin',
+            'is_active' => true,
+        ]);
+
+        $dist = District::create(['code' => '3212', 'name' => 'Kabupaten Indramayu']);
+        $sub = SubDistrict::create(['district_id' => $dist->id, 'code' => '321201', 'name' => 'Haurgeulis']);
+        $vil = Village::create(['sub_district_id' => $sub->id, 'code' => '32120101', 'name' => 'Haurgeulis']);
+
+        $family = Family::create([
+            'family_card_number' => '3212010101010001',
+            'head_of_family_name' => 'KK Rollback',
+            'address' => 'Indramayu',
+            'village_id' => $vil->id,
+            'economic_status' => 'desil_1',
+            'is_poor_family' => true,
+            'bpjs_status' => 'pbi_apbn',
+        ]);
+        $member = FamilyMember::create([
+            'family_id' => $family->id,
+            'nik' => '3212010101010002',
+            'name' => 'Anak Rollback',
+            'relationship_status' => 'anak',
+            'gender' => 'L',
+            'birth_date' => '2024-01-01',
+        ]);
+        $child = Child::create([
+            'family_member_id' => $member->id,
+            'birth_weight' => 3.0,
+            'birth_length' => 49.0,
+            'overall_risk_level' => 'high',
+        ]);
+
+        $batchId = 'sasaran_test_' . uniqid();
+        $batchDir = storage_path('app/import_batches');
+        if (!is_dir($batchDir)) {
+            @mkdir($batchDir, 0775, true);
+        }
+        file_put_contents($batchDir . DIRECTORY_SEPARATOR . $batchId . '.json', json_encode([
+            'family_ids' => [$family->id],
+            'member_ids' => [$member->id],
+            'child_ids' => [$child->id],
+            'pregnant_mother_ids' => [],
+        ]));
+
+        $log = AuditLog::create([
+            'user_id' => $admin->id,
+            'action' => 'IMPORT_EXCEL_SASARAN',
+            'module' => 'Data Sasaran',
+            'description' => 'Impor Excel Sasaran (test_indramayu.xlsx): diproses 1 baris, 1 berhasil, 0 kendala.',
+            'new_values' => [
+                'filename' => 'test_indramayu.xlsx',
+                'batch_id' => $batchId,
+            ],
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.import.rollback', $log->id))
+            ->assertRedirect(route('admin.import.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseMissing('children', ['id' => $child->id]);
+        $this->assertDatabaseMissing('family_members', ['id' => $member->id]);
+        $this->assertDatabaseMissing('families', ['id' => $family->id]);
+        $this->assertNotEmpty($log->fresh()->new_values['rolled_back_at']);
     }
 }

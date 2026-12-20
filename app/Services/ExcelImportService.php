@@ -457,6 +457,12 @@ class ExcelImportService
         $errors = [];
         $dataRows = array_slice($rows, $headerRowIdx + 1);
         $existingNiks = array_flip(FamilyMember::whereNotNull('nik')->pluck('nik')->all());
+        $batchManifest = [
+            'family_ids' => [],
+            'member_ids' => [],
+            'child_ids' => [],
+            'pregnant_mother_ids' => [],
+        ];
 
         foreach ($dataRows as $lineIdx => $row) {
             $rowNum = $headerRowIdx + $lineIdx + 2;
@@ -563,6 +569,7 @@ class ExcelImportService
 
                 // 1. Simpan atau Temukan Family (Data keluarga lama tidak ditimpa)
                 $family = Family::where('family_card_number', $noKk)->first();
+                $isNewFamily = false;
                 if (!$family) {
                     $family = Family::create([
                         'family_card_number' => $noKk,
@@ -573,6 +580,7 @@ class ExcelImportService
                         'is_poor_family' => ($statusEkonomi !== 'non_desil'),
                         'bpjs_status' => $bpjsStatus,
                     ]);
+                    $isNewFamily = true;
                 }
 
                 // 2. Simpan Family Member SELALU Sebagai Row Baru (Data orang lama tidak ditimpa)
@@ -631,7 +639,7 @@ class ExcelImportService
                     $hpht = Carbon::now()->subWeeks(max(1, $usiaHamil))->toDateString();
                     $hpl = Carbon::parse($hpht)->addDays(280)->toDateString();
 
-                    PregnantMother::create([
+                    $bumil = PregnantMother::create([
                         'family_member_id' => $member->id,
                         'hpht' => $hpht,
                         'hpl' => $hpl,
@@ -645,11 +653,31 @@ class ExcelImportService
                 }
 
                 DB::commit();
+                if ($isNewFamily) {
+                    $batchManifest['family_ids'][] = $family->id;
+                }
+                $batchManifest['member_ids'][] = $member->id;
+                if ($targetType === 'balita' && isset($child)) {
+                    $batchManifest['child_ids'][] = $child->id;
+                } elseif (isset($bumil)) {
+                    $batchManifest['pregnant_mother_ids'][] = $bumil->id;
+                }
                 $success++;
             } catch (\Exception $e) {
                 DB::rollBack();
                 $errors[] = "Baris #{$rowNum}: " . $e->getMessage();
             }
+        }
+
+        // Simpan manifest batch untuk kebutuhan rollback impor
+        $batchId = null;
+        if ($success > 0) {
+            $batchId = 'sasaran_' . date('Ymd_His') . '_' . bin2hex(random_bytes(4));
+            $batchDir = storage_path('app/import_batches');
+            if (!is_dir($batchDir)) {
+                @mkdir($batchDir, 0775, true);
+            }
+            file_put_contents($batchDir . DIRECTORY_SEPARATOR . $batchId . '.json', json_encode($batchManifest));
         }
 
         // Catat Audit Trail
@@ -661,6 +689,7 @@ class ExcelImportService
             'description' => "Impor Excel Sasaran ({$fileLabel}): diproses {$processed} baris, {$success} berhasil, " . count($errors) . " kendala.",
             'new_values' => [
                 'filename' => $fileLabel,
+                'batch_id' => $batchId,
                 'processed' => $processed,
                 'success' => $success,
                 'errors_count' => count($errors),
@@ -675,6 +704,100 @@ class ExcelImportService
             'success' => $success,
             'errors' => $errors,
             'message' => "Proses impor sasaran selesai: {$success} dari {$processed} data berhasil disimpan.",
+        ];
+    }
+
+    /**
+     * Rollback / Batalkan Batch Impor Sasaran Berdasarkan AuditLog
+     */
+    public function rollbackSasaranBatch(AuditLog $log): array
+    {
+        if ($log->action !== 'IMPORT_EXCEL_SASARAN') {
+            return ['status' => false, 'message' => 'Hanya log impor sasaran yang dapat di-rollback.'];
+        }
+
+        $meta = $log->new_values ?? [];
+        if (!empty($meta['rolled_back_at'])) {
+            return ['status' => false, 'message' => 'Batch impor ini sudah pernah di-rollback sebelumnya.'];
+        }
+
+        $batchId = $meta['batch_id'] ?? null;
+        if (!$batchId) {
+            return ['status' => false, 'message' => 'Log impor lama tidak memiliki data batch untuk di-rollback otomatis.'];
+        }
+
+        $batchFile = storage_path('app/import_batches' . DIRECTORY_SEPARATOR . basename($batchId) . '.json');
+        if (!is_file($batchFile)) {
+            return ['status' => false, 'message' => 'Berkas manifest batch impor tidak ditemukan.'];
+        }
+
+        $manifest = json_decode((string) file_get_contents($batchFile), true);
+        if (!is_array($manifest)) {
+            return ['status' => false, 'message' => 'Data manifest batch impor rusak atau tidak valid.'];
+        }
+
+        $childIds = array_values(array_unique(array_map('intval', $manifest['child_ids'] ?? [])));
+        $bumilIds = array_values(array_unique(array_map('intval', $manifest['pregnant_mother_ids'] ?? [])));
+        $memberIds = array_values(array_unique(array_map('intval', $manifest['member_ids'] ?? [])));
+        $familyIds = array_values(array_unique(array_map('intval', $manifest['family_ids'] ?? [])));
+
+        $deletedTargets = 0;
+
+        DB::beginTransaction();
+        try {
+            foreach (array_chunk($childIds, 500) as $chunk) {
+                ChildMeasurement::whereIn('child_id', $chunk)->delete();
+                \App\Models\AssignmentItem::whereIn('child_id', $chunk)->delete();
+                $deletedTargets += Child::whereIn('id', $chunk)->forceDelete();
+            }
+
+            foreach (array_chunk($bumilIds, 500) as $chunk) {
+                \App\Models\AssignmentItem::whereIn('pregnant_mother_id', $chunk)->delete();
+                $deletedTargets += PregnantMother::whereIn('id', $chunk)->forceDelete();
+            }
+
+            foreach (array_chunk($memberIds, 500) as $chunk) {
+                FamilyMember::whereIn('id', $chunk)->forceDelete();
+            }
+
+            foreach (array_chunk($familyIds, 500) as $chunk) {
+                Family::whereIn('id', $chunk)
+                    ->whereDoesntHave('members')
+                    ->whereDoesntHave('assignments')
+                    ->forceDelete();
+            }
+
+            $meta['rolled_back_at'] = now()->toDateTimeString();
+            $meta['rolled_back_by'] = auth()->user()?->name ?? 'Administrator';
+            $meta['rolled_back_count'] = $deletedTargets;
+            $log->update(['new_values' => $meta]);
+
+            AuditLog::create([
+                'user_id' => auth()->id(),
+                'action' => 'ROLLBACK_IMPORT_SASARAN',
+                'module' => 'Data Sasaran',
+                'description' => "Rollback impor sasaran (" . ($meta['filename'] ?? $batchId) . "): {$deletedTargets} data sasaran dibatalkan/dihapus.",
+                'new_values' => [
+                    'source_audit_log_id' => $log->id,
+                    'filename' => $meta['filename'] ?? null,
+                    'deleted_targets' => $deletedTargets,
+                ],
+                'ip_address' => request()->ip(),
+                'user_agent' => request()->userAgent(),
+            ]);
+
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return ['status' => false, 'message' => 'Gagal melakukan rollback impor: ' . $e->getMessage()];
+        }
+
+        @unlink($batchFile);
+
+        return [
+            'status' => true,
+            'deleted' => $deletedTargets,
+            'message' => "Rollback berhasil: {$deletedTargets} data sasaran dari file " . ($meta['filename'] ?? $batchId) . " telah dibatalkan dan dihapus.",
         ];
     }
 
@@ -739,6 +862,12 @@ class ExcelImportService
         $errors = [];
         $dataRows = array_slice($rows, $headerRowIdx + 1);
         $existingNiks = array_flip(FamilyMember::whereNotNull('nik')->pluck('nik')->all());
+        $batchManifest = [
+            'family_ids' => [],
+            'member_ids' => [],
+            'child_ids' => [],
+            'pregnant_mother_ids' => [],
+        ];
 
         foreach ($dataRows as $lineIdx => $row) {
             $rowNum = $headerRowIdx + $lineIdx + 2;
