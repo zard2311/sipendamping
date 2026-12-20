@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use App\Models\User;
 use App\Models\AsnProfile;
 use App\Models\District;
 use App\Models\SubDistrict;
 use App\Models\Village;
 use App\Models\AuditLog;
+use App\Models\PasswordHistory;
 use Illuminate\Support\Facades\DB;
 
 class ProfileController extends Controller
@@ -93,6 +96,64 @@ class ProfileController extends Controller
             DB::rollBack();
             return back()->with('error', 'Gagal memperbarui domisili: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Ubah Kata Sandi Akun Sendiri
+     */
+    public function updatePassword(Request $request)
+    {
+        $user = Auth::user();
+
+        $validated = $request->validate([
+            'current_password' => ['required', 'string'],
+            'new_password' => [
+                'required',
+                'string',
+                'confirmed',
+                'different:current_password',
+                Password::min(12)->mixedCase()->numbers()->symbols(),
+            ],
+        ], [
+            'current_password.required' => 'Kata sandi saat ini wajib diisi.',
+            'new_password.required' => 'Kata sandi baru wajib diisi.',
+            'new_password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
+            'new_password.different' => 'Kata sandi baru harus berbeda dengan kata sandi saat ini.',
+            'new_password.min' => 'Kata sandi baru minimal 12 karakter.',
+        ]);
+
+        if (!Hash::check($validated['current_password'], $user->password)) {
+            return back()->withErrors([
+                'current_password' => 'Kata sandi saat ini tidak sesuai.',
+            ]);
+        }
+
+        if (PasswordHistory::wasRecentlyUsed($user, $validated['new_password'], 5)) {
+            return back()->withErrors([
+                'new_password' => 'Kata sandi baru tidak boleh sama dengan 5 kata sandi terakhir Anda.',
+            ]);
+        }
+
+        $hashed = Hash::make($validated['new_password']);
+        $user->update([
+            'password' => $hashed,
+            'must_change_password' => false,
+            'password_changed_at' => now(),
+        ]);
+        PasswordHistory::record($user, $hashed);
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'event' => 'update_own_password',
+            'auditable_type' => get_class($user),
+            'auditable_id' => $user->id,
+            'url' => $request->fullUrl(),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'created_at' => now(),
+        ]);
+
+        return back()->with('status', 'Kata sandi akun Anda berhasil diperbarui.');
     }
 
     /**

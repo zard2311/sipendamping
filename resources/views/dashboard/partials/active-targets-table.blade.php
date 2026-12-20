@@ -285,6 +285,11 @@
                                                 <i class="bi bi-shield-check text-warning me-2"></i> Validasi Kesesuaian Data
                                             </button>
                                         </li>
+                                        <li>
+                                            <button type="button" class="dropdown-item text-success" data-bs-toggle="modal" data-bs-target="#modalComplete{{ $assign->id }}">
+                                                <i class="bi bi-check-circle-fill text-success me-2"></i> Tandai Pendampingan Selesai
+                                            </button>
+                                        </li>
                                         <li><hr class="dropdown-divider"></li>
                                         <li>
                                             <form action="{{ route('allocations.release', $assign->id) }}" method="POST" onsubmit="return confirm('PERINGATAN: Apakah Anda yakin ingin melepaskan keluarga sasaran ini dari daftar pendampingan Anda? Sasaran akan kembali berstatus belum ada pendamping.');">
@@ -528,6 +533,54 @@
                     <button type="button" class="btn btn-sm btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Batal</button>
                     <button type="submit" class="btn btn-sm btn-primary rounded-pill px-4 fw-bold">
                         <i class="bi bi-check2-circle me-1"></i> Simpan Periode
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Tandai Pendampingan Selesai (Exclude & Bebaskan Kuota) -->
+<div class="modal fade" id="modalComplete{{ $assign->id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <div class="modal-header bg-success text-white">
+                <h6 class="modal-title fw-bold">
+                    <i class="bi bi-check-circle-fill me-2"></i>Tandai Pendampingan Selesai
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form action="{{ route('allocations.complete', $assign->id) }}" method="POST">
+                @csrf
+                <div class="modal-body p-4 text-start">
+                    <div class="alert alert-light border mb-3">
+                        <div class="small text-muted">Keluarga Sasaran:</div>
+                        <div class="fw-bold text-dark">{{ $assign->family->head_of_family_name }}</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Alasan Penyelesaian <span class="text-danger">*</span></label>
+                        <select name="completion_reason" class="form-select" required>
+                            <option value="Periode pendampingan selesai / target tercapai">Periode pendampingan selesai / target tercapai</option>
+                            <option value="Ibu hamil sudah melahirkan">Ibu hamil sudah melahirkan</option>
+                            <option value="Ibu hamil lewat HPL">Ibu hamil lewat HPL</option>
+                            <option value="Ibu hamil mengalami abortus / keguguran">Ibu hamil mengalami abortus / keguguran</option>
+                            <option value="Balita lulus / status gizi membaik">Balita lulus / status gizi membaik</option>
+                            <option value="Sasaran meninggal dunia">Sasaran meninggal dunia</option>
+                            <option value="Sasaran pindah domisili">Sasaran pindah domisili</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">Catatan Tambahan</label>
+                        <textarea name="notes" rows="2" class="form-control" placeholder="Keterangan singkat (opsional)..."></textarea>
+                    </div>
+                    <small class="text-muted d-block">Sasaran yang ditandai selesai akan dikecualikan dari pool pemilihan ulang dan kuota Anda langsung terbuka kembali.</small>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-sm btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-sm btn-success rounded-pill px-4 fw-bold">
+                        <i class="bi bi-check2-circle me-1"></i> Konfirmasi Selesai
                     </button>
                 </div>
             </form>

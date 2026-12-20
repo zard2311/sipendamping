@@ -126,6 +126,58 @@
                     </div>
                 </form>
             </div>
+
+            <!-- Card Ubah Kata Sandi Mandiri -->
+            <div class="card card-custom border-0 shadow-sm p-4 mt-4">
+                <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                    <h5 class="fw-bold text-dark m-0"><i class="bi bi-shield-lock-fill text-warning me-2"></i>Ubah Kata Sandi Akun</h5>
+                    <span class="badge bg-warning bg-opacity-10 text-dark">Keamanan Akun</span>
+                </div>
+
+                @if($errors->has('current_password') || $errors->has('new_password'))
+                    <div class="alert alert-danger alert-dismissible fade show small" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                        <strong>Gagal memperbarui kata sandi:</strong>
+                        <ul class="mb-0 mt-1">
+                            @foreach($errors->get('current_password') as $err)
+                                <li>{{ $err }}</li>
+                            @endforeach
+                            @foreach($errors->get('new_password') as $err)
+                                <li>{{ $err }}</li>
+                            @endforeach
+                        </ul>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                @endif
+
+                <form action="{{ route('profile.password.update') }}" method="POST">
+                    @csrf
+                    @method('PUT')
+
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label for="current_password" class="form-label fw-bold small text-dark">Kata Sandi Saat Ini <span class="text-danger">*</span></label>
+                            <input type="password" name="current_password" id="current_password" class="form-control" required placeholder="Masukkan kata sandi lama">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="new_password" class="form-label fw-bold small text-dark">Kata Sandi Baru <span class="text-danger">*</span></label>
+                            <input type="password" name="new_password" id="new_password" class="form-control" minlength="12" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,}" title="Minimal 12 karakter, mengandung huruf besar, huruf kecil, angka, dan simbol." required placeholder="Min. 12 karakter kuat">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="new_password_confirmation" class="form-label fw-bold small text-dark">Konfirmasi Sandi Baru <span class="text-danger">*</span></label>
+                            <input type="password" name="new_password_confirmation" id="new_password_confirmation" class="form-control" minlength="12" required placeholder="Ulangi kata sandi baru">
+                        </div>
+                        <div class="col-12">
+                            <small class="text-muted"><i class="bi bi-info-circle me-1"></i>Ketentuan Strong Password: minimal <strong>12 karakter</strong>, harus mengandung <strong>huruf besar</strong>, <strong>huruf kecil</strong>, <strong>angka</strong>, dan <strong>simbol</strong> (misal: <code>@ ! # $</code>), serta tidak sama dengan 5 sandi terakhir.</small>
+                        </div>
+                        <div class="col-12 text-end mt-3">
+                            <button type="submit" class="btn btn-warning rounded-pill px-4 fw-bold text-dark shadow-sm">
+                                <i class="bi bi-key-fill me-1"></i> Simpan Kata Sandi Baru
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 </div>

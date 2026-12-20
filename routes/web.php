@@ -2,17 +2,19 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\TargetAndInterventionController;
 use App\Http\Controllers\AllocationController;
 
 // Authentication Routes
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
-Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.post');
 Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
-Route::get('/ganti-password', [AuthController::class, 'showChangePasswordForm'])->name('password.change.form');
-Route::post('/ganti-password', [AuthController::class, 'changePassword'])->name('password.change.post');
-Route::post('/reset-password-asn', [AuthController::class, 'resetPasswordAsn'])->name('password.reset.asn');
+Route::get('/lupa-password', [PasswordResetController::class, 'showForgotForm'])->name('password.request');
+Route::post('/lupa-password', [PasswordResetController::class, 'sendResetLink'])->middleware('throttle:5,1')->name('password.email');
+Route::get('/reset-password/{token}', [PasswordResetController::class, 'showResetForm'])->name('password.reset');
+Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:5,1')->name('password.update');
 
 // Filosofi Logo SIPENDAMPING (Dapat diakses publik & ASN terotentikasi)
 Route::get('/filosofi-logo', [\App\Http\Controllers\FilosofiLogoController::class, 'index'])->name('filosofi.logo');
@@ -28,11 +30,27 @@ Route::middleware(['auth'])->group(function () {
 
     // Halaman Panduan & Langkah Terstruktur Pendampingan ASN
     Route::get('/panduan-pendampingan', [DashboardController::class, 'panduanPendampingan'])->name('panduan.pendampingan');
+    Route::get('/faq', [DashboardController::class, 'faq'])->name('faq.index');
+
+    // Dashboard Pemantauan Seluruh JPT Pemprov Jabar (Sekda & Super Admin)
+    Route::get('/monitoring-jpt', [\App\Http\Controllers\JptMonitoringController::class, 'index'])->name('jpt.monitoring.index');
+    Route::get('/monitoring-jpt/export', [\App\Http\Controllers\JptMonitoringController::class, 'exportCsv'])->name('jpt.monitoring.export');
+    Route::get('/monitoring-jpt/export-csv', [\App\Http\Controllers\JptMonitoringController::class, 'exportCsv']);
+
+    // Dashboard Pemantauan Capaian OPD (Sekda, Super Admin & Admin Program)
+    Route::get('/monitoring-opd', [\App\Http\Controllers\OpdMonitoringController::class, 'index'])->name('opd.monitoring.index');
+    Route::get('/monitoring-opd/export', [\App\Http\Controllers\OpdMonitoringController::class, 'exportCsv'])->name('opd.monitoring.export');
+
+    // Report Summary Pendampingan ASN (PDF & Word .docx)
+    Route::get('/laporan-pendampingan', [\App\Http\Controllers\AsnReportController::class, 'index'])->name('reports.asn.index');
+    Route::get('/laporan-pendampingan/pdf', [\App\Http\Controllers\AsnReportController::class, 'downloadPdf'])->name('reports.asn.pdf');
+    Route::get('/laporan-pendampingan/docx', [\App\Http\Controllers\AsnReportController::class, 'downloadDocx'])->name('reports.asn.docx');
 
 
     // Modul Profil & Pembaruan Domisili Mandiri ASN
     Route::get('/profil', [\App\Http\Controllers\ProfileController::class, 'index'])->name('profile.index');
     Route::put('/profil', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profil/password', [\App\Http\Controllers\ProfileController::class, 'updatePassword'])->name('profile.password.update');
     Route::get('/api/wilayah/kecamatan/{districtId}', [\App\Http\Controllers\ProfileController::class, 'getSubDistricts'])->name('api.wilayah.kecamatan');
     Route::get('/api/wilayah/desa/{subDistrictId}', [\App\Http\Controllers\ProfileController::class, 'getVillages'])->name('api.wilayah.desa');
 
@@ -106,8 +124,12 @@ Route::middleware(['auth'])->group(function () {
 
     // Admin Routes
     Route::middleware(['role:admin_program,super_admin'])->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/users', [\App\Http\Controllers\Admin\MasterAdminController::class, 'manageUsers'])->name('users.index');
+        Route::post('/users', [\App\Http\Controllers\Admin\MasterAdminController::class, 'storeUser'])->name('users.store');
+        Route::post('/users/{user}/reset-password', [\App\Http\Controllers\Admin\MasterAdminController::class, 'resetUserPassword'])->name('users.reset-password');
         Route::get('/asn', [\App\Http\Controllers\Admin\MasterAdminController::class, 'manageAsn'])->name('asn.index');
         Route::post('/asn', [\App\Http\Controllers\Admin\MasterAdminController::class, 'storeAsn'])->name('asn.store');
+        Route::delete('/asn/{user}', [\App\Http\Controllers\Admin\MasterAdminController::class, 'destroyAsn'])->name('asn.destroy');
         Route::get('/master-parameter', [\App\Http\Controllers\Admin\MasterAdminController::class, 'masterParameter'])->name('parameter.index');
         Route::get('/audit-trail', [\App\Http\Controllers\Admin\MasterAdminController::class, 'auditTrail'])->name('audit.index');
         Route::get('/import-excel', [\App\Http\Controllers\Admin\MasterAdminController::class, 'importExcelIndex'])->name('import.index');

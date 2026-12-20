@@ -9,7 +9,9 @@ use App\Models\AssignmentItem;
 use App\Models\Family;
 use App\Models\FamilyMember;
 use App\Models\Child;
+use App\Models\ChildMeasurement;
 use App\Models\PregnantMother;
+use App\Models\AuditLog;
 use App\Models\FollowUp;
 use App\Models\AsnProfile;
 use App\Models\Village;
@@ -31,6 +33,11 @@ class TargetAndInterventionController extends Controller
      */
     public function dataSasaranIndex(Request $request)
     {
+        $user = Auth::user();
+        if ($user->isAsnPendamping()) {
+            abort(403, 'Menu Data Semua Sasaran hanya untuk Admin, Sekda, dan Petugas Puskesmas.');
+        }
+
         $tab = $request->query('tab', 'gizi_kurang'); // 'gizi_kurang' or 'bumil_kek'
         $search = $request->query('q');
         $statusFilter = $request->query('status'); // 'assigned', 'unassigned', or all
@@ -39,7 +46,6 @@ class TargetAndInterventionController extends Controller
         $ageFilter = $request->query('age_filter'); // 'all', 'under_5', 'over_5', 'baduta'
         $targetStatusFilter = $request->query('target_status', 'active'); // 'all', 'active', 'excluded'
 
-        $user = Auth::user();
         $selectedAsn = $user->asnProfile ?? null;
 
         // Kunci wilayah kerja jika login sebagai Puskesmas (tidak bisa melihat di luar wilayah kerja)
@@ -206,6 +212,143 @@ class TargetAndInterventionController extends Controller
         $query->whereHas('member.family', function ($f) use ($user) {
             $user->scopePuskesmasFamilyQuery($f);
         });
+    }
+
+    /**
+     * Input Manual Tambah Sasaran (Balita / Ibu Hamil KEK) — Khusus Admin & Super Admin
+     */
+    public function storeSasaran(Request $request)
+    {
+        $user = Auth::user();
+        if (!$user->isSuperAdmin() && !$user->isAdminProgram()) {
+            abort(403, 'Hanya Admin Program atau Super Admin yang dapat menambah sasaran secara manual.');
+        }
+
+        $validated = $request->validate([
+            'target_type' => 'required|in:balita,bumil_kek',
+            'name' => 'required|string|max:255',
+            'nik' => 'nullable|string|max:20',
+            'gender' => 'nullable|in:L,P',
+            'birth_date' => 'required|date',
+            'head_of_family_name' => 'required|string|max:255',
+            'kk_number' => 'nullable|string|max:20',
+            'district_id' => 'required|exists:districts,id',
+            'sub_district_id' => 'nullable|exists:sub_districts,id',
+            'village_id' => 'nullable|exists:villages,id',
+            'address' => 'required|string|max:500',
+            'weight_kg' => 'nullable|numeric|min:1|max:50',
+            'height_cm' => 'nullable|numeric|min:30|max:150',
+            'nutrition_status' => 'nullable|in:gizi_kurang,gizi_buruk,stunting,normal',
+            'gestational_age_weeks' => 'nullable|integer|min:1|max:45',
+            'lila' => 'nullable|numeric|min:10|max:50',
+            'hb' => 'nullable|numeric|min:3|max:20',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $villageId = $validated['village_id'] ?? null;
+            if (!$villageId && !empty($validated['sub_district_id'])) {
+                $villageId = Village::where('sub_district_id', $validated['sub_district_id'])->value('id');
+            }
+            if (!$villageId) {
+                $subId = SubDistrict::where('district_id', $validated['district_id'])->value('id');
+                $villageId = $subId ? Village::where('sub_district_id', $subId)->value('id') : Village::value('id');
+            }
+
+            $kkNumber = preg_replace('/[^0-9]/', '', (string) ($validated['kk_number'] ?? ''));
+            if ($kkNumber === '') {
+                $kkNumber = '32' . date('ym') . str_pad((string) mt_rand(1, 9999999999), 10, '0', STR_PAD_LEFT);
+            }
+
+            $family = Family::create([
+                'family_card_number' => $kkNumber,
+                'head_of_family_name' => $validated['head_of_family_name'],
+                'village_id' => $villageId,
+                'address' => $validated['address'],
+                'economic_status' => 'desil_1',
+                'is_poor_family' => true,
+                'bpjs_status' => 'pbi_apbn',
+            ]);
+
+            $nik = preg_replace('/[^0-9]/', '', (string) ($validated['nik'] ?? ''));
+            if ($nik === '' || FamilyMember::where('nik', $nik)->exists()) {
+                $nik = '32' . date('ym') . str_pad((string) mt_rand(1, 9999999999), 10, '0', STR_PAD_LEFT);
+            }
+
+            $isBalita = $validated['target_type'] === 'balita';
+            $member = FamilyMember::create([
+                'family_id' => $family->id,
+                'nik' => $nik,
+                'name' => $validated['name'],
+                'relationship_status' => $isBalita ? 'anak' : 'ibu',
+                'gender' => $isBalita ? ($validated['gender'] ?? 'L') : 'P',
+                'birth_date' => $validated['birth_date'],
+            ]);
+
+            if ($isBalita) {
+                $nutritionStatus = $validated['nutrition_status'] ?? 'gizi_kurang';
+                $child = Child::create([
+                    'family_member_id' => $member->id,
+                    'birth_weight' => 3.0,
+                    'birth_length' => 49.0,
+                    'immunization_status' => 'lengkap',
+                    'latest_wasting_status' => in_array($nutritionStatus, ['gizi_kurang', 'gizi_buruk']) ? 'indikasi_wasting' : 'normal',
+                    'latest_stunting_status' => $nutritionStatus === 'stunting' ? 'indikasi_stunting' : 'normal',
+                    'latest_underweight_status' => $nutritionStatus === 'gizi_buruk' ? 'gizi_buruk' : ($nutritionStatus === 'gizi_kurang' ? 'indikasi_underweight' : 'normal'),
+                    'latest_development_status' => 'sesuai',
+                    'overall_risk_level' => $nutritionStatus === 'gizi_buruk' ? 'high' : 'medium',
+                    'status' => 'active',
+                ]);
+
+                $ageMonths = max(0, (int) Carbon::parse($validated['birth_date'])->diffInMonths(now()));
+                ChildMeasurement::create([
+                    'child_id' => $child->id,
+                    'measurement_date' => now()->toDateString(),
+                    'age_in_months' => $ageMonths,
+                    'weight' => $validated['weight_kg'] ?? 8.5,
+                    'height' => $validated['height_cm'] ?? 75.0,
+                    'bb_u_zscore' => -2.2,
+                    'tb_u_zscore' => -1.5,
+                    'bb_tb_zscore' => -2.1,
+                    'status_bb_tb' => $nutritionStatus === 'gizi_buruk' ? 'gizi_buruk' : ($nutritionStatus === 'gizi_kurang' ? 'gizi_kurang' : 'gizi_baik'),
+                    'recorded_by' => $user->id,
+                ]);
+            } else {
+                $weeks = (int) ($validated['gestational_age_weeks'] ?? 16);
+                $hpht = now()->subWeeks($weeks)->toDateString();
+                $hpl = Carbon::parse($hpht)->addDays(280)->toDateString();
+                $lila = (float) ($validated['lila'] ?? 21.5);
+                $hb = (float) ($validated['hb'] ?? 10.5);
+                PregnantMother::create([
+                    'family_member_id' => $member->id,
+                    'hpht' => $hpht,
+                    'hpl' => $hpl,
+                    'gestational_age_weeks_init' => $weeks,
+                    'initial_lila' => $lila,
+                    'initial_hb' => $hb,
+                    'is_kek_indicator' => $lila < 23.5,
+                    'is_anemia_indicator' => $hb < 11.0,
+                    'status' => 'pregnant',
+                ]);
+            }
+
+            AuditLog::create([
+                'user_id' => $user->id,
+                'action' => 'MANUAL_CREATE_SASARAN',
+                'module' => 'Data Sasaran',
+                'description' => "Menambah sasaran manual ({$validated['target_type']}): {$validated['name']}",
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+
+            DB::commit();
+
+            return redirect()->route('targets.index', ['tab' => $isBalita ? 'gizi_kurang' : 'bumil_kek'])
+                ->with('status', "Sasaran {$validated['name']} berhasil ditambahkan secara manual.");
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->withInput()->with('error', 'Gagal menambah sasaran: ' . $e->getMessage());
+        }
     }
 
     /**

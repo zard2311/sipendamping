@@ -168,14 +168,15 @@ class AllocationController extends Controller
             });
         }
 
-        // Filter Pencarian Sasaran Mandiri (Nama, Alamat, Kelurahan, Kecamatan, Kab/Kota)
+        // Filter Pencarian Sasaran Mandiri (Nama, Alamat, Puskesmas, Kelurahan, Kecamatan, Kab/Kota)
         $searchName = trim($request->query('search_name', ''));
         $searchAddress = trim($request->query('search_address', ''));
+        $searchPuskesmas = trim($request->query('search_puskesmas', ''));
         $searchKelurahan = trim($request->query('search_kelurahan', ''));
         $searchKecamatan = trim($request->query('search_kecamatan', ''));
         $searchDistrict = trim($request->query('search_district', ''));
         
-        $isSearchingSasaran = ($searchName !== '' || $searchAddress !== '' || $searchKelurahan !== '' || $searchKecamatan !== '' || $searchDistrict !== '');
+        $isSearchingSasaran = ($searchName !== '' || $searchAddress !== '' || $searchPuskesmas !== '' || $searchKelurahan !== '' || $searchKecamatan !== '' || $searchDistrict !== '');
 
         // Tentukan Tab Aktif
         $activeTab = $request->get('tab');
@@ -276,15 +277,28 @@ class AllocationController extends Controller
                 $sasaranQuery->where('families.address', 'like', "%{$searchAddress}%");
             }
 
+            if ($searchPuskesmas !== '') {
+                $sasaranQuery->where('families.address', 'like', "%{$searchPuskesmas}%");
+            }
+
             if ($searchKelurahan !== '') {
-                $kelVillageIds = Village::where('name', 'like', "%{$searchKelurahan}%")->pluck('id');
-                $sasaranQuery->whereIn('families.village_id', $kelVillageIds);
+                if (is_numeric($searchKelurahan)) {
+                    $sasaranQuery->where('families.village_id', (int) $searchKelurahan);
+                } else {
+                    $kelVillageIds = Village::where('name', 'like', "%{$searchKelurahan}%")->pluck('id');
+                    $sasaranQuery->whereIn('families.village_id', $kelVillageIds);
+                }
             }
 
             if ($searchKecamatan !== '') {
-                $kecSubIds = SubDistrict::where('name', 'like', "%{$searchKecamatan}%")->pluck('id');
-                $kecVillageIds = Village::whereIn('sub_district_id', $kecSubIds)->pluck('id');
-                $sasaranQuery->whereIn('families.village_id', $kecVillageIds);
+                if (is_numeric($searchKecamatan)) {
+                    $kecVillageIds = Village::where('sub_district_id', (int) $searchKecamatan)->pluck('id');
+                    $sasaranQuery->whereIn('families.village_id', $kecVillageIds);
+                } else {
+                    $kecSubIds = SubDistrict::where('name', 'like', "%{$searchKecamatan}%")->pluck('id');
+                    $kecVillageIds = Village::whereIn('sub_district_id', $kecSubIds)->pluck('id');
+                    $sasaranQuery->whereIn('families.village_id', $kecVillageIds);
+                }
             }
 
             if ($searchDistrict !== '') {
@@ -357,7 +371,7 @@ class AllocationController extends Controller
             'asnWithoutAssignments', 'allOpds', 'allJabatans',
             'totalAssigned', 'totalUnassigned', 'totalAsn', 'activeTab',
             'allDistricts', 'isSearchingSasaran',
-            'searchName', 'searchAddress', 'searchKelurahan', 'searchKecamatan', 'searchDistrict',
+            'searchName', 'searchAddress', 'searchPuskesmas', 'searchKelurahan', 'searchKecamatan', 'searchDistrict',
             'isLeader', 'leaderOpdName'
         ));
     }
@@ -632,11 +646,11 @@ class AllocationController extends Controller
     }
 
     /**
-     * Selesaikan Pendampingan (Target tercapai / Periode selesai)
+     * Selesaikan Pendampingan (Target tercapai / Melahirkan / Lulus / Periode selesai)
      */
     public function completeAssignment(Request $request, $assignmentId)
     {
-        $assignment = Assignment::with(['family', 'asnProfile'])->findOrFail($assignmentId);
+        $assignment = Assignment::with(['family', 'asnProfile', 'items.child', 'items.pregnantMother'])->findOrFail($assignmentId);
         $user = Auth::user();
 
         // Pastikan hanya ASN pemilik atau admin yang bisa menyelesaikan
@@ -644,14 +658,52 @@ class AllocationController extends Controller
             return back()->with('error', 'Anda tidak memiliki hak untuk menyelesaikan pendampingan sasaran ini.');
         }
 
+        $reason = trim((string) $request->input('completion_reason', 'Pendampingan selesai'));
+        $notesInput = trim((string) $request->input('notes', ''));
+        $extra = $notesInput !== '' ? " - Catatan: {$notesInput}" : '';
+
         $familyName = $assignment->family->head_of_family_name ?? 'Sasaran';
         $assignment->update([
             'status' => 'completed',
             'end_date' => now()->toDateString(),
-            'notes' => ($assignment->notes ? $assignment->notes . "\n" : '') . 'Pendampingan diselesaikan oleh ' . $user->name . ' pada ' . now()->format('d/m/Y H:i'),
+            'notes' => ($assignment->notes ? $assignment->notes . "\n" : '') . "Pendampingan diselesaikan oleh {$user->name} pada " . now()->format('d/m/Y H:i') . " [Alasan: {$reason}]" . $extra,
         ]);
 
-        return back()->with('status', "Pendampingan untuk sasaran {$familyName} telah ditandai selesai. Terima kasih atas dedikasi dan pengabdian Anda!");
+        // Kecualikan sasaran dari pool agar tidak dipilih ulang dan bebaskan kuota ASN
+        foreach ($assignment->items as $item) {
+            if ($item->child) {
+                $item->child->update([
+                    'status' => 'excluded',
+                    'exclusion_reason' => $reason,
+                    'excluded_at' => now(),
+                    'excluded_by' => $user->id,
+                ]);
+            }
+            if ($item->pregnantMother) {
+                $bumilStatus = str_contains(strtolower($reason), 'abortus') ? 'aborted' : 'delivered';
+                $item->pregnantMother->update([
+                    'status' => $bumilStatus,
+                ]);
+            }
+        }
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'event' => 'complete_assignment',
+            'auditable_type' => get_class($assignment),
+            'auditable_id' => $assignment->id,
+            'new_values' => [
+                'family_id' => $assignment->family_id,
+                'completion_reason' => $reason,
+                'notes' => $notesInput,
+            ],
+            'url' => $request->fullUrl(),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'created_at' => now(),
+        ]);
+
+        return back()->with('status', "Pendampingan untuk sasaran {$familyName} telah ditandai selesai ({$reason}). Kuota Anda kini terbuka untuk memilih sasaran baru.");
     }
 
     /**
@@ -667,14 +719,43 @@ class AllocationController extends Controller
             return back()->with('error', 'Anda tidak memiliki hak untuk melepas sasaran ini.');
         }
 
+        $actionMode = $request->input('action_mode', 'cancel');
+        $reason = trim((string) $request->input('reason', ''));
+        $notesInput = trim((string) $request->input('notes', ''));
+
+        $reasonLine = $reason !== '' ? " [Alasan: {$reason}]" : '';
+        $extraNote = $notesInput !== '' ? " - Catatan: {$notesInput}" : '';
+        $actionLabel = $actionMode === 'replace' ? 'diganti' : 'dibatalkan/dilepas';
+
         $familyName = $assignment->family->head_of_family_name ?? 'Sasaran';
         $assignment->update([
             'status' => 'released',
             'end_date' => now()->toDateString(),
-            'notes' => ($assignment->notes ? $assignment->notes . "\n" : '') . 'Sasaran dilepas/diganti oleh ' . $user->name . ' pada ' . now()->format('d/m/Y H:i'),
+            'notes' => ($assignment->notes ? $assignment->notes . "\n" : '') . "Sasaran {$actionLabel} oleh {$user->name} pada " . now()->format('d/m/Y H:i') . $reasonLine . $extraNote,
         ]);
 
-        return back()->with('status', 'Sasaran ' . $familyName . ' telah dilepas. Sasaran ini kini dapat dipilih kembali oleh ASN lain.');
+        AuditLog::create([
+            'user_id' => $user->id,
+            'event' => $actionMode === 'replace' ? 'replace_assignment' : 'cancel_assignment',
+            'auditable_type' => get_class($assignment),
+            'auditable_id' => $assignment->id,
+            'new_values' => [
+                'family_id' => $assignment->family_id,
+                'reason' => $reason,
+                'notes' => $notesInput,
+            ],
+            'url' => $request->fullUrl(),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'created_at' => now(),
+        ]);
+
+        if ($actionMode === 'replace') {
+            return redirect()->route('allocations.index', ['tab' => 'mandiri', 'asn_id' => $assignment->asn_profile_id])
+                ->with('status', "Sasaran {$familyName} telah dilepas dan kuota Anda dikembalikan. Silakan pilih sasaran pengganti di bawah ini.");
+        }
+
+        return back()->with('status', "Sasaran {$familyName} telah dibatalkan dan dilepas. Sasaran ini kini dapat dipilih kembali oleh ASN lain.");
     }
 
     /**

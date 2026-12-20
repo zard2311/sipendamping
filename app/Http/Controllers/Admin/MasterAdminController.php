@@ -15,12 +15,14 @@ use App\Models\PregnantMother;
 use App\Models\InterventionCatalog;
 use App\Models\DangerSignCatalog;
 use App\Models\AuditLog;
+use App\Models\PasswordHistory;
 use App\Models\SubDistrict;
 use App\Models\Village;
 use App\Services\ExcelImportService;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rules\Password;
 
 class MasterAdminController extends Controller
 {
@@ -352,5 +354,213 @@ class MasterAdminController extends Controller
         return redirect()->route('admin.import.index', ['tab' => 'asn'])
             ->with('error', $result['message'] ?? 'Gagal memproses data Excel ASN.')
             ->with('import_result', $result);
+    }
+
+    /**
+     * Kelola Seluruh Akun User & Reset Password (Admin & Super Admin)
+     */
+    public function manageUsers(Request $request)
+    {
+        $search = $request->query('search');
+        $role = $request->query('role');
+
+        $query = User::with(['asnProfile.opd', 'asnProfile.jabatan']);
+
+        if ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'LIKE', "%{$search}%")
+                  ->orWhere('email', 'LIKE', "%{$search}%")
+                  ->orWhere('phone_number', 'LIKE', "%{$search}%")
+                  ->orWhereHas('asnProfile', function ($p) use ($search) {
+                      $p->where('nip', 'LIKE', "%{$search}%");
+                  });
+            });
+        }
+
+        if ($role) {
+            $query->where('role', $role);
+        }
+
+        $users = $query->latest('id')->paginate(20)->withQueryString();
+
+        $roleCounts = User::select('role', DB::raw('count(*) as total'))
+            ->groupBy('role')
+            ->pluck('total', 'role');
+
+        return view('admin.manage_users', compact('users', 'search', 'role', 'roleCounts'));
+    }
+
+    /**
+     * Tambah Akun User Baru oleh Admin Program atau Super Admin
+     */
+    public function storeUser(Request $request)
+    {
+        $actor = auth()->user();
+        $allowedRoles = $actor->isSuperAdmin()
+            ? ['super_admin', 'admin_program', 'asn_pendamping', 'petugas_kesehatan', 'pimpinan']
+            : ['admin_program', 'asn_pendamping', 'petugas_kesehatan', 'pimpinan'];
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'phone_number' => ['nullable', 'string', 'max:30'],
+            'role' => ['required', 'in:' . implode(',', $allowedRoles)],
+            'puskesmas_name' => ['nullable', 'string', 'max:255'],
+            'password' => ['required', 'string', 'confirmed', Password::min(12)->mixedCase()->numbers()->symbols()],
+            'is_active' => ['nullable', 'boolean'],
+        ], [
+            'name.required' => 'Nama lengkap wajib diisi.',
+            'email.required' => 'Alamat email wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'email.unique' => 'Email tersebut sudah terdaftar.',
+            'role.required' => 'Role pengguna wajib dipilih.',
+            'role.in' => 'Role pengguna tidak valid atau tidak diizinkan.',
+            'password.required' => 'Kata sandi wajib diisi.',
+            'password.min' => 'Kata sandi minimal 12 karakter.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+        ]);
+
+        $user = User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone_number' => $validated['phone_number'] ?? null,
+            'role' => $validated['role'],
+            'puskesmas_name' => $validated['role'] === 'petugas_kesehatan' ? ($validated['puskesmas_name'] ?? null) : null,
+            'password' => Hash::make($validated['password']),
+            'is_active' => $request->boolean('is_active', true),
+        ]);
+
+        AuditLog::create([
+            'user_id' => $actor->id,
+            'event' => 'admin_create_user',
+            'auditable_type' => get_class($user),
+            'auditable_id' => $user->id,
+            'new_values' => [
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $user->role,
+                'is_active' => $user->is_active,
+            ],
+            'url' => $request->fullUrl(),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'created_at' => now(),
+        ]);
+
+        return redirect()->route('admin.users.index')
+            ->with('status', "Akun user {$user->name} ({$user->email}) berhasil ditambahkan.");
+    }
+
+    /**
+     * Reset Password User oleh Admin Program atau Super Admin
+     */
+    public function resetUserPassword(Request $request, User $user)
+    {
+        $actor = auth()->user();
+
+        if ($actor->isAdminProgram() && $user->isSuperAdmin()) {
+            return back()->with('error', 'Admin Program tidak memiliki izin untuk mereset kata sandi akun Super Admin.');
+        }
+
+        $validated = $request->validate([
+            'new_password' => ['required', 'string', 'confirmed', Password::min(12)->mixedCase()->numbers()->symbols()],
+        ], [
+            'new_password.required' => 'Kata sandi baru wajib diisi.',
+            'new_password.min' => 'Kata sandi baru minimal 12 karakter.',
+            'new_password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
+        ]);
+
+        if (PasswordHistory::wasRecentlyUsed($user, $validated['new_password'], 5)) {
+            return back()->with('error', 'Kata sandi baru tidak boleh sama dengan 5 kata sandi terakhir pengguna.');
+        }
+
+        $hashed = Hash::make($validated['new_password']);
+        $user->update([
+            'password' => $hashed,
+            'must_change_password' => false,
+            'password_changed_at' => now(),
+        ]);
+        PasswordHistory::record($user, $hashed);
+
+        AuditLog::create([
+            'user_id' => $actor->id,
+            'event' => 'admin_reset_password',
+            'auditable_type' => get_class($user),
+            'auditable_id' => $user->id,
+            'new_values' => [
+                'target_user_id' => $user->id,
+                'target_user_email' => $user->email,
+                'target_user_role' => $user->role,
+            ],
+            'url' => $request->fullUrl(),
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'created_at' => now(),
+        ]);
+
+        return back()->with('status', "Kata sandi akun {$user->name} ({$user->email}) berhasil direset.");
+    }
+
+    /**
+     * Hapus ASN dari Kelola ASN & Kuota (Khusus Super Admin)
+     */
+    public function destroyAsn(Request $request, User $user)
+    {
+        $actor = auth()->user();
+        if (!$actor || !$actor->isSuperAdmin()) {
+            abort(403, 'Hanya Super Administrator yang dapat menghapus akun ASN.');
+        }
+
+        $validated = $request->validate([
+            'deletion_reason' => ['required', 'in:Pensiun,Naik Jenjang,Mutasi,Data Ganda,Lainnya'],
+            'deletion_notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $asnProfile = $user->asnProfile;
+            $releasedCount = 0;
+
+            if ($asnProfile) {
+                $activeAssignments = $asnProfile->activeAssignments()->get();
+                foreach ($activeAssignments as $assign) {
+                    $assign->update([
+                        'status' => 'released',
+                        'end_date' => now()->toDateString(),
+                        'notes' => ($assign->notes ? $assign->notes . "\n" : '') . "Dilepas otomatis karena akun ASN dihapus ({$validated['deletion_reason']}) oleh {$actor->name} pada " . now()->format('d/m/Y H:i'),
+                    ]);
+                    $releasedCount++;
+                }
+                $asnProfile->delete();
+            }
+
+            $user->update(['is_active' => false]);
+            $user->delete();
+
+            AuditLog::create([
+                'user_id' => $actor->id,
+                'event' => 'super_admin_delete_asn',
+                'auditable_type' => get_class($user),
+                'auditable_id' => $user->id,
+                'new_values' => [
+                    'deleted_user_name' => $user->name,
+                    'deleted_user_email' => $user->email,
+                    'reason' => $validated['deletion_reason'],
+                    'notes' => $validated['deletion_notes'] ?? null,
+                    'released_assignments' => $releasedCount,
+                ],
+                'url' => $request->fullUrl(),
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
+            ]);
+
+            DB::commit();
+
+            return back()->with('status', "Akun ASN {$user->name} berhasil dihapus ({$validated['deletion_reason']}). {$releasedCount} sasaran aktif dilepas kembali ke pool.");
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal menghapus akun ASN: ' . $e->getMessage());
+        }
     }
 }

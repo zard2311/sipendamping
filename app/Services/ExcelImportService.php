@@ -400,9 +400,20 @@ class ExcelImportService
      */
     public function importSasaran(string $filePath, ?string $forceTargetType = null): array
     {
-        $spreadsheet = IOFactory::load($filePath);
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(0);
+        }
+        @ini_set('memory_limit', '1024M');
+
+        $reader = IOFactory::createReaderForFile($filePath);
+        if (method_exists($reader, 'setReadDataOnly')) {
+            $reader->setReadDataOnly(true);
+        }
+        $spreadsheet = $reader->load($filePath);
         $sheet = $spreadsheet->getActiveSheet();
         $rows = $sheet->toArray(null, true, true, false);
+        $spreadsheet->disconnectWorksheets();
+        unset($spreadsheet);
 
         if (empty($rows) || count($rows) < 2) {
             return [
@@ -419,7 +430,7 @@ class ExcelImportService
         $headers = [];
         foreach ($rows as $idx => $row) {
             $cleaned = array_map(fn($v) => strtoupper(trim((string)$v)), $row);
-            if (in_array('NIK', $cleaned) || in_array('NAMA', $cleaned) || in_array('NAMA LENGKAP', $cleaned) || in_array('JENIS SASARAN (BALITA / IBU_HAMIL)*', $cleaned)) {
+            if (in_array('NIK', $cleaned) || in_array('NAMA', $cleaned) || in_array('NAMA LENGKAP', $cleaned) || in_array('NAMA LENGKAP BALITA*', $cleaned) || in_array('NIK BALITA (16 DIGIT)*', $cleaned) || in_array('NAMA LENGKAP IBU HAMIL*', $cleaned) || in_array('NIK IBU HAMIL (16 DIGIT)*', $cleaned) || in_array('JENIS SASARAN (BALITA / IBU_HAMIL)*', $cleaned)) {
                 $headerRowIdx = $idx;
                 $headers = $row;
                 break;
@@ -445,6 +456,7 @@ class ExcelImportService
         $success = 0;
         $errors = [];
         $dataRows = array_slice($rows, $headerRowIdx + 1);
+        $existingNiks = array_flip(FamilyMember::whereNotNull('nik')->pluck('nik')->all());
 
         foreach ($dataRows as $lineIdx => $row) {
             $rowNum = $headerRowIdx + $lineIdx + 2;
@@ -480,13 +492,10 @@ class ExcelImportService
                 }
 
                 // Identifikasi NIK & Nama
-                $rawNik = $this->cleanNik($get(['nik', 'nik_sasaran', 'nik_anak', 'nik_ibu']));
-                $nama = $get(['nama_lengkap', 'nama', 'nama_lengkap_sasaran', 'nama_anak', 'nama_ibu']);
+                $rawNik = $this->cleanNik($get(['nik', 'nik_sasaran', 'nik_anak', 'nik_ibu', 'nik_balita_16_digit', 'nik_ibu_hamil_16_digit']));
+                $nama = $get(['nama_lengkap', 'nama', 'nama_lengkap_sasaran', 'nama_anak', 'nama_ibu', 'nama_lengkap_balita', 'nama_lengkap_ibu_hamil']);
 
-                if (empty($nama)) {
-                    $errors[] = "Baris #{$rowNum}: Nama sasaran tidak boleh kosong.";
-                    continue;
-                }
+                // Izinkan nama sasaran kosong tanpa menolak baris data
 
                 // JAMINAN TIDAK MENIMPA DATA LAMA & SELALU MENAMBAH ROW DATA:
                 if (empty($rawNik)) {
@@ -494,17 +503,18 @@ class ExcelImportService
                     $baseNik = '32' . date('ym');
                     do {
                         $rawNik = $baseNik . str_pad((string)mt_rand(1, 9999999999), 10, '0', STR_PAD_LEFT);
-                    } while (FamilyMember::where('nik', $rawNik)->exists());
+                    } while (isset($existingNiks[$rawNik]));
                 } else {
                     // Jika NIK sudah ada di database, JANGAN menimpa data lama!
                     // Buat NIK unik varian sehingga record ini tetap masuk sebagai row sasaran baru yang bertambah
-                    if (FamilyMember::where('nik', $rawNik)->exists()) {
+                    if (isset($existingNiks[$rawNik])) {
                         $prefix = strlen($rawNik) >= 10 ? substr($rawNik, 0, 10) : ('32' . date('ym'));
                         do {
                             $rawNik = $prefix . str_pad((string)mt_rand(1, 999999), 6, '0', STR_PAD_LEFT);
-                        } while (FamilyMember::where('nik', $rawNik)->exists());
+                        } while (isset($existingNiks[$rawNik]));
                     }
                 }
+                $existingNiks[$rawNik] = true;
 
                 // Wilayah
                 $kabRaw = $get(['kab_kota', 'kabupaten', 'kota', 'kabupaten_kota'], 'KABUPATEN BANDUNG BARAT');
@@ -527,27 +537,27 @@ class ExcelImportService
                 }
 
                 // Keluarga
-                $noKk = $this->cleanNik($get(['no_kk', 'nomor_kartu_keluarga', 'kk'], ''));
+                $noKk = $this->cleanNik($get(['no_kk', 'nomor_kartu_keluarga', 'nomor_kartu_keluarga_16_digit', 'kk'], ''));
                 if (empty($noKk)) {
                     $noKk = '32' . date('ym') . str_pad((string)mt_rand(1, 9999999999), 10, '0', STR_PAD_LEFT);
                 }
-                $namaKepala = $get(['nama_kepala_keluarga', 'nama_kepala_keluarga_ayah', 'nama_ortu', 'nama_ayah', 'nama_suami'], "Keluarga {$nama}");
-                $statusEkonomi = $get(['status_ekonomi', 'desil'], 'desil_1');
+                $namaKepala = $get(['nama_kepala_keluarga', 'nama_kepala_keluarga_ayah', 'nama_ortu', 'nama_ayah', 'nama_suami', 'nama_orang_tua_ayah_ibu', 'nama_suami_kepala_keluarga'], $nama !== '' ? "Keluarga {$nama}" : 'Keluarga');
+                $statusEkonomi = $get(['status_ekonomi', 'desil', 'status_ekonomi_desil_1_desil_2_desil_3_desil_4_non_desil'], 'desil_1');
                 if (!in_array($statusEkonomi, ['desil_1', 'desil_2', 'desil_3', 'desil_4', 'non_desil'])) {
                     $statusEkonomi = 'desil_1';
                 }
 
-                $bpjsStatus = $get(['bpjs_status', 'bpjs'], 'pbi_apbn');
+                $bpjsStatus = $get(['bpjs_status', 'bpjs', 'bpjs_status_pbi_apbn_pbi_apbd_mandiri_non_bpjs'], 'pbi_apbn');
                 if (!in_array($bpjsStatus, ['pbi_apbn', 'pbi_apbd', 'mandiri', 'non_bpjs'])) {
                     $bpjsStatus = 'pbi_apbn';
                 }
 
-                $jk = strtoupper($get(['jenis_kelamin', 'jk'], $targetType === 'ibu_hamil' ? 'P' : 'L'));
+                $jk = strtoupper($get(['jenis_kelamin', 'jk', 'jenis_kelamin_l_p'], $targetType === 'ibu_hamil' ? 'P' : 'L'));
                 if (!in_array($jk, ['L', 'P'])) {
                     $jk = ($targetType === 'ibu_hamil') ? 'P' : 'L';
                 }
 
-                $tglLahir = $this->parseDate($get(['tanggal_lahir', 'tgl_lahir']), $targetType === 'ibu_hamil' ? '1998-01-01' : '2024-01-01');
+                $tglLahir = $this->parseDate($get(['tanggal_lahir', 'tgl_lahir', 'tanggal_lahir_yyyy_mm_dd']), $targetType === 'ibu_hamil' ? '1998-01-01' : '2024-01-01');
 
                 DB::beginTransaction();
 
@@ -578,8 +588,8 @@ class ExcelImportService
                 // 3. Simpan Entitas Sasaran SELALU Sebagai Row Baru (Menambah row data)
                 if ($targetType === 'balita') {
                     $bb = (float)str_replace(',', '.', $get(['berat_badan_kg', 'berat', 'berat_badan', 'bb'], '8.0'));
-                    $tb = (float)str_replace(',', '.', $get(['tinggi_badan_cm', 'tinggi', 'tinggi_badan', 'tb'], '75.0'));
-                    $statusGizi = strtolower($get(['status_gizi_balita', 'status_gizi', 'status'], 'gizi_kurang'));
+                    $tb = (float)str_replace(',', '.', $get(['tinggi_badan_cm', 'tinggi', 'tinggi_badan', 'tb', 'tinggi_panjang_badan_cm'], '75.0'));
+                    $statusGizi = strtolower($get(['status_gizi_balita', 'status_gizi', 'status', 'status_gizi_gizi_kurang_stunting_gizi_buruk_normal'], 'gizi_kurang'));
 
                     $underweightStatus = str_contains($statusGizi, 'buruk') ? 'gizi_buruk' : 'indikasi_underweight';
                     $stuntingStatus = str_contains($statusGizi, 'stunting') ? 'indikasi_stunting' : 'normal';
@@ -611,9 +621,9 @@ class ExcelImportService
                     ]);
                 } else {
                     $usiaHamil = (int)$get(['usia_kehamilan_minggu', 'usia_hamil', 'gestational_age'], 16);
-                    $lila = (float)str_replace(',', '.', $get(['lila_cm', 'lila', 'initial_lila'], '21.5'));
-                    $hb = (float)str_replace(',', '.', $get(['hb_g_dl', 'hb', 'initial_hb'], '10.5'));
-                    $statusBumil = strtolower($get(['status_bumil', 'status'], 'kek'));
+                    $lila = (float)str_replace(',', '.', $get(['lila_cm', 'lila', 'initial_lila', 'lila_cm_batas_kek_23_5'], '21.5'));
+                    $hb = (float)str_replace(',', '.', $get(['hb_g_dl', 'hb', 'initial_hb', 'kadar_hb_g_dl_batas_anemia_11_0'], '10.5'));
+                    $statusBumil = strtolower($get(['status_bumil', 'status', 'status_bumil_kek_anemia_normal'], 'kek'));
 
                     $isKek = ($lila > 0 && $lila < 23.5) || str_contains($statusBumil, 'kek');
                     $isAnemia = ($hb > 0 && $hb < 11.0) || str_contains($statusBumil, 'anemia');
@@ -666,9 +676,20 @@ class ExcelImportService
      */
     public function importAsn(string $filePath): array
     {
-        $spreadsheet = IOFactory::load($filePath);
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(0);
+        }
+        @ini_set('memory_limit', '1024M');
+
+        $reader = IOFactory::createReaderForFile($filePath);
+        if (method_exists($reader, 'setReadDataOnly')) {
+            $reader->setReadDataOnly(true);
+        }
+        $spreadsheet = $reader->load($filePath);
         $sheet = $spreadsheet->getActiveSheet();
         $rows = $sheet->toArray(null, true, true, false);
+        $spreadsheet->disconnectWorksheets();
+        unset($spreadsheet);
 
         if (empty($rows) || count($rows) < 2) {
             return [
@@ -710,6 +731,7 @@ class ExcelImportService
         $success = 0;
         $errors = [];
         $dataRows = array_slice($rows, $headerRowIdx + 1);
+        $existingNiks = array_flip(FamilyMember::whereNotNull('nik')->pluck('nik')->all());
 
         foreach ($dataRows as $lineIdx => $row) {
             $rowNum = $headerRowIdx + $lineIdx + 2;
@@ -739,9 +761,11 @@ class ExcelImportService
                 $nip = $this->cleanNik($get(['nip', 'nip_18_digit', 'nomor_induk_pegawai']));
                 $nama = $get(['nama_lengkap', 'nama', 'nama_lengkap_gelar', 'nama_pegawai']);
 
-                if (empty($nip) || empty($nama)) {
-                    $errors[] = "Baris #{$rowNum}: NIP dan Nama ASN tidak boleh kosong.";
-                    continue;
+                if (empty($nip)) {
+                    $baseNip = '99' . date('ymd');
+                    do {
+                        $nip = $baseNip . str_pad((string)mt_rand(1, 9999999999), 10, '0', STR_PAD_LEFT);
+                    } while (AsnProfile::where('nip', $nip)->exists());
                 }
 
                 $email = strtolower($get(['email', 'alamat_email'], "{$nip}@sipendamping.id"));
@@ -868,8 +892,19 @@ class ExcelImportService
 
     public function resolveDistrict(string $rawName): int
     {
-        $clean = strtoupper(trim($rawName));
-        $clean = preg_replace('/^(KABUPATEN|KOTA|KAB\.?)\s+/i', '', $clean);
+        $rawUpper = strtoupper(trim($rawName));
+        $normalizedFull = preg_replace('/^KAB\.?\s+/i', 'KABUPATEN ', $rawUpper);
+        $normalizedFull = trim(preg_replace('/\s+/', ' ', $normalizedFull));
+
+        // Cek exact match terlebih dahulu (membedakan Kota vs Kabupaten)
+        if ($normalizedFull !== '' && isset($this->districtCache[$normalizedFull])) {
+            return $this->districtCache[$normalizedFull];
+        }
+
+        $isExplicitKota = (bool) preg_match('/^KOTA\b/i', $normalizedFull);
+        $isExplicitKab = (bool) preg_match('/^KABUPATEN\b/i', $normalizedFull);
+
+        $clean = preg_replace('/^(KABUPATEN|KOTA|KAB\.?)\s+/i', '', $rawUpper);
         $clean = trim($clean);
 
         if (empty($clean) || $clean === 'NAN') {
@@ -877,13 +912,26 @@ class ExcelImportService
         }
 
         foreach ($this->districtCache as $cachedName => $id) {
-            if (str_contains($cachedName, $clean) || str_contains($clean, $cachedName)) {
+            if ($isExplicitKota && !str_starts_with($cachedName, 'KOTA ')) {
+                continue;
+            }
+            if ($isExplicitKab && !str_starts_with($cachedName, 'KABUPATEN ')) {
+                continue;
+            }
+            if ($cachedName === $normalizedFull || str_contains($cachedName, $clean) || str_contains($clean, $cachedName)) {
                 return $id;
             }
         }
 
-        // Cari di DB langsung
-        $dist = District::where('name', 'LIKE', "%{$clean}%")->first();
+        // Cari di DB langsung dengan memperhatikan prefix Kota/Kabupaten
+        $distQuery = District::where('name', 'LIKE', "%{$clean}%");
+        if ($isExplicitKota) {
+            $distQuery->where('name', 'LIKE', 'Kota %');
+        } elseif ($isExplicitKab) {
+            $distQuery->where('name', 'LIKE', 'Kabupaten %');
+        }
+        $dist = $distQuery->first();
+
         if ($dist) {
             $this->districtCache[strtoupper(trim($dist->name))] = $dist->id;
             return $dist->id;
@@ -963,7 +1011,10 @@ class ExcelImportService
             return $vil->id;
         }
 
-        $code = "VIL_{$subDistrictId}_" . str_pad((string)(count($this->villageCache) + 1), 5, '0', STR_PAD_LEFT);
+        $code = "VIL_{$subDistrictId}_" . strtoupper(substr(md5($cacheKey), 0, 6));
+        while (Village::where('code', $code)->exists()) {
+            $code = "VIL_{$subDistrictId}_" . strtoupper(substr(md5($cacheKey . mt_rand(1, 9999)), 0, 6));
+        }
         $newVil = Village::create([
             'sub_district_id' => $subDistrictId,
             'code' => $code,
@@ -1064,21 +1115,30 @@ class ExcelImportService
 
     protected function parseDate(?string $dateStr, string $default): string
     {
-        if (empty($dateStr)) {
+        $dateStr = trim((string)$dateStr);
+        if ($dateStr === '' || $dateStr === '-' || $dateStr === '0' || preg_match('/^0{2,4}[-\/]0{1,2}[-\/]0{1,4}$/', $dateStr)) {
             return $default;
         }
 
         // Cek apakah angka serial Excel
         if (is_numeric($dateStr) && (float)$dateStr > 20000) {
             try {
-                return ExcelDate::excelToDateTimeObject((float)$dateStr)->format('Y-m-d');
+                $dt = ExcelDate::excelToDateTimeObject((float)$dateStr);
+                $year = (int)$dt->format('Y');
+                if ($year >= 1900 && $year <= 2100) {
+                    return $dt->format('Y-m-d');
+                }
             } catch (\Exception $e) {
                 // Lanjut ke string parse
             }
         }
 
         try {
-            return Carbon::parse($dateStr)->format('Y-m-d');
+            $parsed = Carbon::parse($dateStr);
+            if ($parsed->year < 1900 || $parsed->year > 2100) {
+                return $default;
+            }
+            return $parsed->format('Y-m-d');
         } catch (\Exception $e) {
             return $default;
         }

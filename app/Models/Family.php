@@ -73,6 +73,34 @@ class Family extends Model
         return trim($parts[0] ?? $addr);
     }
 
+    public function getRtRwBadgeAttribute(): ?string
+    {
+        $addr = (string) ($this->address ?? '');
+        if ($addr === '') {
+            return null;
+        }
+
+        $rt = null;
+        $rw = null;
+
+        if (preg_match('/\bRT\s*[:.]?\s*0*([0-9]{1,3})\b/i', $addr, $m)) {
+            $rt = str_pad($m[1], 2, '0', STR_PAD_LEFT);
+        }
+        if (preg_match('/\bRW\s*[:.]?\s*0*([0-9]{1,3})\b/i', $addr, $m)) {
+            $rw = str_pad($m[1], 2, '0', STR_PAD_LEFT);
+        }
+        if ($rt === null && $rw === null && preg_match('/\b0*([0-9]{1,3})\s*\/\s*0*([0-9]{1,3})\b/', $addr, $m)) {
+            $rt = str_pad($m[1], 2, '0', STR_PAD_LEFT);
+            $rw = str_pad($m[2], 2, '0', STR_PAD_LEFT);
+        }
+
+        if ($rt === null && $rw === null) {
+            return null;
+        }
+
+        return sprintf('RT %s / RW %s', $rt ?? '--', $rw ?? '--');
+    }
+
     public function getPosyanduNameAttribute(): string
     {
         $addr = $this->address ?? '';

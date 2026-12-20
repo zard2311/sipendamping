@@ -199,9 +199,33 @@
                                     @endif
                                 </td>
                                 <td class="text-center pe-4">
-                                    <button class="btn btn-outline-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#detailAsnModal{{ $user->id }}" title="Detail Profil ASN">
-                                        <i class="bi bi-eye-fill me-1"></i> Detail
-                                    </button>
+                                    <div class="d-flex justify-content-center gap-1">
+                                        <button class="btn btn-outline-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#detailAsnModal{{ $user->id }}" title="Detail Profil ASN">
+                                            <i class="bi bi-eye-fill me-1"></i> Detail
+                                        </button>
+                                        <button type="button"
+                                            class="btn btn-outline-warning btn-sm rounded-pill px-3 text-dark fw-semibold"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#resetAsnPasswordModal"
+                                            data-user-name="{{ $user->name }}"
+                                            data-user-email="{{ $user->email }}"
+                                            data-reset-url="{{ route('admin.users.reset-password', $user->id) }}"
+                                            title="Reset Password Akun">
+                                            <i class="bi bi-key-fill"></i>
+                                        </button>
+                                        @if(Auth::user()->isSuperAdmin())
+                                            <button type="button"
+                                                class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#deleteAsnModal"
+                                                data-user-name="{{ $user->name }}"
+                                                data-user-nip="{{ $user->asnProfile?->nip ?? '-' }}"
+                                                data-delete-url="{{ route('admin.asn.destroy', $user->id) }}"
+                                                title="Hapus Akun ASN">
+                                                <i class="bi bi-trash3-fill"></i>
+                                            </button>
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @empty
@@ -356,4 +380,129 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Reset Password ASN -->
+<div class="modal fade" id="resetAsnPasswordModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title fw-bold"><i class="bi bi-key-fill me-2"></i>Reset Kata Sandi ASN</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="resetAsnPasswordForm" method="POST" action="">
+                @csrf
+                <div class="modal-body p-4">
+                    <div class="alert alert-light border mb-3">
+                        <div class="fw-bold text-dark" id="resetAsnModalUserName">-</div>
+                        <div class="small text-muted" id="resetAsnModalUserEmail">-</div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="asn_new_password" class="form-label fw-semibold mb-0">Kata Sandi Baru</label>
+                            <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="fillDefaultAsnPasswordBtn">
+                                Isi default (<code>Sipendamping@2026</code>)
+                            </button>
+                        </div>
+                        <input type="password" name="new_password" id="asn_new_password" class="form-control" minlength="12" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,}" title="Minimal 12 karakter, mengandung huruf besar, huruf kecil, angka, dan simbol." required placeholder="Min. 12 karakter kuat">
+                        <small class="text-muted d-block mt-1">Minimal 12 karakter: huruf besar, huruf kecil, angka, dan simbol.</small>
+                    </div>
+                    <div class="mb-2">
+                        <label for="asn_new_password_confirmation" class="form-label fw-semibold">Konfirmasi Kata Sandi Baru</label>
+                        <input type="password" name="new_password_confirmation" id="asn_new_password_confirmation" class="form-control" minlength="12" required placeholder="Ulangi kata sandi baru">
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-warning fw-bold rounded-pill px-4">
+                        <i class="bi bi-check-circle-fill me-1"></i> Simpan Kata Sandi Baru
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Hapus ASN (Khusus Super Admin) -->
+<div class="modal fade" id="deleteAsnModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-trash3-fill me-2"></i>Hapus Akun ASN</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="deleteAsnForm" method="POST" action="">
+                @csrf
+                @method('DELETE')
+                <div class="modal-body p-4">
+                    <div class="alert alert-warning small">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                        Seluruh sasaran pendampingan aktif milik ASN ini akan otomatis dilepas kembali ke pool.
+                    </div>
+                    <div class="alert alert-light border mb-3">
+                        <div class="fw-bold text-dark" id="deleteAsnModalUserName">-</div>
+                        <div class="small text-muted">NIP: <span id="deleteAsnModalUserNip">-</span></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small">Alasan Penghapusan <span class="text-danger">*</span></label>
+                        <select name="deletion_reason" class="form-select" required>
+                            <option value="Pensiun">Pensiun</option>
+                            <option value="Naik Jenjang">Naik Jenjang</option>
+                            <option value="Mutasi">Mutasi</option>
+                            <option value="Data Ganda">Data Ganda</option>
+                            <option value="Lainnya">Lainnya</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold small">Catatan Tambahan</label>
+                        <textarea name="deletion_notes" rows="2" class="form-control" placeholder="Opsional..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger fw-bold rounded-pill px-4">
+                        <i class="bi bi-trash3 me-1"></i> Hapus ASN
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modal = document.getElementById('resetAsnPasswordModal');
+    const form = document.getElementById('resetAsnPasswordForm');
+    const nameEl = document.getElementById('resetAsnModalUserName');
+    const emailEl = document.getElementById('resetAsnModalUserEmail');
+    const passInput = document.getElementById('asn_new_password');
+    const confirmInput = document.getElementById('asn_new_password_confirmation');
+    const fillBtn = document.getElementById('fillDefaultAsnPasswordBtn');
+
+    modal.addEventListener('show.bs.modal', function (event) {
+        const button = event.relatedTarget;
+        form.action = button.getAttribute('data-reset-url');
+        nameEl.textContent = button.getAttribute('data-user-name');
+        emailEl.textContent = button.getAttribute('data-user-email');
+        passInput.value = '';
+        confirmInput.value = '';
+    });
+
+    fillBtn.addEventListener('click', function () {
+        passInput.value = 'Sipendamping@2026';
+        confirmInput.value = 'Sipendamping@2026';
+    });
+
+    const delModal = document.getElementById('deleteAsnModal');
+    if (delModal) {
+        delModal.addEventListener('show.bs.modal', function (event) {
+            const btn = event.relatedTarget;
+            document.getElementById('deleteAsnForm').action = btn.getAttribute('data-delete-url');
+            document.getElementById('deleteAsnModalUserName').textContent = btn.getAttribute('data-user-name');
+            document.getElementById('deleteAsnModalUserNip').textContent = btn.getAttribute('data-user-nip');
+        });
+    }
+});
+</script>
+@endpush
 @endsection

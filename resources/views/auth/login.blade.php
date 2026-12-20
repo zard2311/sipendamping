@@ -513,18 +513,41 @@
                         </div>
                     </div>
 
-                    <!-- Remember me & Ganti / Lupa Sandi -->
-                    <div class="d-flex justify-content-between align-items-center mb-4 pt-1">
+                    <!-- Remember me & Lupa Sandi (Email Token Aman) -->
+                    <div class="d-flex justify-content-between align-items-center mb-3 pt-1">
                         <div class="form-check m-0">
                             <input class="form-check-input" type="checkbox" name="remember" id="remember" style="border-radius: 4px; border-color: #cbd5e1;" checked>
                             <label class="form-check-label small text-secondary" for="remember" style="font-size: 0.85rem;">
                                 Ingat Saya
                             </label>
                         </div>
-                        <a href="#" data-bs-toggle="modal" data-bs-target="#modalChangePassword" class="small text-decoration-none fw-semibold text-primary" style="font-size: 0.85rem;">
-                            Ganti / Lupa Sandi?
+                        <a href="{{ route('password.request') }}" class="small text-decoration-none fw-semibold text-primary" style="font-size: 0.85rem;">
+                            Lupa Kata Sandi?
                         </a>
                     </div>
+
+                    <!-- Honeypot anti-bot -->
+                    <div style="position: absolute; left: -9999px; opacity: 0; height: 0; overflow: hidden;" aria-hidden="true">
+                        <input type="text" name="website_hp" tabindex="-1" autocomplete="off">
+                    </div>
+
+                    <!-- CAPTCHA Saya bukan robot -->
+                    <input type="hidden" name="captcha_token" value="{{ $captchaToken ?? session('login_captcha_token') }}">
+                    <div class="border rounded-3 p-3 mb-4 bg-light d-flex align-items-center justify-content-between">
+                        <div class="form-check m-0 d-flex align-items-center gap-2">
+                            <input class="form-check-input" type="checkbox" name="captcha_confirm" id="captcha_confirm" value="1" required style="width: 1.25rem; height: 1.25rem; cursor: pointer;">
+                            <label class="form-check-label fw-semibold text-dark" for="captcha_confirm" style="cursor: pointer; font-size: 0.9rem;">
+                                Saya bukan robot
+                            </label>
+                        </div>
+                        <div class="text-end text-muted" style="font-size: 0.72rem; line-height: 1.1;">
+                            <i class="bi bi-shield-check text-success fs-5 d-block"></i>
+                            Keamanan
+                        </div>
+                    </div>
+                    @error('captcha_confirm')
+                        <div class="text-danger small mb-3 mt-n3">{{ $message }}</div>
+                    @enderror
 
                     <!-- Tombol Masuk Primary -->
                     <button type="submit" class="btn btn-masuk-primary w-100 mb-2">
@@ -544,118 +567,6 @@
                     </a>
                 </form>
 	   </div>
-        </div>
-    </div>
-
-    <!-- Modal Ganti / Lupa Kata Sandi -->
-    <div class="modal fade" id="modalChangePassword" tabindex="-1" aria-labelledby="modalChangePasswordLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg" style="border-radius: 20px;">
-                <div class="modal-header border-0 pb-0 pt-4 px-4">
-                    <div>
-                        <h5 class="modal-title fw-bold text-dark" id="modalChangePasswordLabel">
-                            <i class="bi bi-shield-lock-fill text-success me-2"></i>Pengaturan Kata Sandi
-                        </h5>
-                        <p class="text-muted small mb-0">Perbarui kata sandi akun ASN atau reset jika lupa kata sandi.</p>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body p-4">
-                    <ul class="nav nav-pills nav-fill mb-3 bg-light p-1 rounded-3" id="passwordTabs" role="tablist">
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link active small py-2 fw-semibold" id="change-tab" data-bs-toggle="pill" data-bs-target="#tab-change" type="button" role="tab">
-                                <i class="bi bi-arrow-repeat me-1"></i> Ganti Sandi
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link small py-2 fw-semibold" id="reset-tab" data-bs-toggle="pill" data-bs-target="#tab-reset" type="button" role="tab">
-                                <i class="bi bi-question-circle me-1"></i> Lupa Sandi
-                            </button>
-                        </li>
-                    </ul>
-
-                    <div class="tab-content" id="passwordTabsContent">
-                        <!-- Tab 1: Ganti Kata Sandi -->
-                        <div class="tab-pane fade show active" id="tab-change" role="tabpanel">
-                            <form method="POST" action="{{ route('password.change.post') }}" autocomplete="off">
-                                @csrf
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-dark">NIP ASN</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-light"><i class="bi bi-person-badge text-muted"></i></span>
-                                        <input type="text" name="login_id" class="form-control" placeholder="Masukkan 18 Digit NIP ASN" required>
-                                    </div>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-dark">Kata Sandi Saat Ini (Lama)</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-light"><i class="bi bi-key text-muted"></i></span>
-                                        <input type="password" name="old_password" class="form-control" placeholder="Kata sandi lama" required>
-                                    </div>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-dark">Kata Sandi Baru</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-light"><i class="bi bi-lock text-muted"></i></span>
-                                        <input type="password" name="new_password" class="form-control" placeholder="Minimal 6 karakter" required minlength="6">
-                                    </div>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-dark">Ulangi Kata Sandi Baru</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-light"><i class="bi bi-lock-fill text-muted"></i></span>
-                                        <input type="password" name="new_password_confirmation" class="form-control" placeholder="Ulangi kata sandi baru" required minlength="6">
-                                    </div>
-                                </div>
-                                <button type="submit" class="btn btn-masuk-primary w-100 shadow-sm mt-2">
-                                    <i class="bi bi-check-circle me-1"></i> Simpan Kata Sandi Baru
-                                </button>
-                            </form>
-                        </div>
-
-                        <!-- Tab 2: Lupa Kata Sandi -->
-                        <div class="tab-pane fade" id="tab-reset" role="tabpanel">
-                            <form method="POST" action="{{ route('password.reset.asn') }}" autocomplete="off">
-                                @csrf
-                                <div class="alert alert-info py-2 px-3 small mb-3">
-                                    <i class="bi bi-info-circle me-1"></i> Masukkan <strong>NIP ASN</strong> dan <strong>Email</strong> yang terdaftar pada sistem untuk verifikasi identitas Anda.
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-dark">NIP ASN Terdaftar</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-light"><i class="bi bi-person-badge text-muted"></i></span>
-                                        <input type="text" name="nip" class="form-control" placeholder="Contoh: 198010022006042015" required>
-                                    </div>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-dark">Alamat Email Terdaftar</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-light"><i class="bi bi-envelope text-muted"></i></span>
-                                        <input type="email" name="email" class="form-control" placeholder="nama@jabarprov.go.id" required>
-                                    </div>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-dark">Kata Sandi Baru</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-light"><i class="bi bi-lock text-muted"></i></span>
-                                        <input type="password" name="new_password" class="form-control" placeholder="Minimal 6 karakter" required minlength="6">
-                                    </div>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label small fw-semibold text-dark">Ulangi Kata Sandi Baru</label>
-                                    <div class="input-group">
-                                        <span class="input-group-text bg-light"><i class="bi bi-lock-fill text-muted"></i></span>
-                                        <input type="password" name="new_password_confirmation" class="form-control" placeholder="Ulangi kata sandi baru" required minlength="6">
-                                    </div>
-                                </div>
-                                <button type="submit" class="btn btn-masuk-primary w-100 shadow-sm mt-2">
-                                    <i class="bi bi-arrow-clockwise me-1"></i> Reset Kata Sandi
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            </div>
         </div>
     </div>
 

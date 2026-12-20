@@ -1,19 +1,19 @@
 @extends('layouts.app')
 
-@section('title', 'Rekap Pemberian PMT dan Telur oleh ASN - SIPENDAMPING')
+@section('title', 'Rekap Pemberian Telur oleh ASN - SIPENDAMPING')
 
 @section('content')
 <div class="mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
     <div>
         <h3 class="fw-bold brand-font text-dark m-0 d-flex align-items-center flex-wrap gap-2">
-            <span><i class="bi bi-egg-fried text-warning me-2"></i>Rekap Pemberian PMT dan Telur oleh ASN</span>
+            <span><i class="bi bi-egg-fried text-warning me-2"></i>Rekap Pemberian Telur oleh ASN</span>
             @if(Auth::user()->isJpt() && Auth::user()->asnProfile?->opd)
                 <span class="fs-6 badge bg-primary bg-opacity-10 text-primary py-1 px-3 rounded-pill fw-semibold">
                     <i class="bi bi-building me-1"></i> {{ Auth::user()->asnProfile->opd->name }}
                 </span>
             @endif
         </h3>
-        <p class="text-muted small m-0">Monitoring rekapitulasi ASN yang telah melakukan pendampingan, distribusi telur/PMT, dan instrumen Daftar Tilik pemantauan.</p>
+        <p class="text-muted small m-0">Monitoring rekapitulasi ASN yang telah melakukan pendampingan, distribusi telur, dan instrumen Daftar Tilik pemantauan.</p>
     </div>
     <div class="d-flex gap-2">
         <a href="{{ route('interventions.screening') }}" class="btn btn-outline-primary rounded-pill px-3 btn-sm fw-semibold">
@@ -84,7 +84,7 @@
                     <th style="width: 28%;">ASN Pendamping</th>
                     <th style="width: 24%;">Dinas / Unit Kerja</th>
                     <th style="width: 28%;">Sasaran & Alamat</th>
-                    <th style="width: 20%;">Realisasi Telur / PMT</th>
+                    <th style="width: 20%;">Realisasi Telur</th>
                 </tr>
             </thead>
             <tbody>
@@ -182,13 +182,13 @@
                         @endif
                         <div class="modal-header bg-warning text-dark">
                             <h6 class="modal-title fw-bold">
-                                <i class="bi bi-egg-fried me-1"></i> Catat Distribusi Telur & PMT — {{ $targetName }}
+                                <i class="bi bi-egg-fried me-1"></i> Catat Distribusi Telur — {{ $targetName }}
                             </h6>
                             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                         </div>
                         <div class="modal-body p-4">
                             <div class="mb-3">
-                                <label class="form-label small fw-bold">Tanggal Penyerahan Telur / PMT:</label>
+                                <label class="form-label small fw-bold">Tanggal Penyerahan Telur:</label>
                                 <input type="date" name="distribution_date" class="form-control" value="{{ date('Y-m-d') }}" required>
                             </div>
                             <div class="mb-3">
@@ -201,7 +201,7 @@
                                 <input type="text" name="received_by" class="form-control" placeholder="Nama orang tua / wali / ibu hamil" value="{{ $targetName }}" required>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label small fw-bold">Catatan / Dokumentasi PMT:</label>
+                                <label class="form-label small fw-bold">Catatan / Dokumentasi Telur:</label>
                                 <textarea name="notes" class="form-control" rows="2" placeholder="Kondisi telur, intervensi tambahan biskuit/susu bila ada..."></textarea>
                             </div>
                         </div>

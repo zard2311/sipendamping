@@ -640,6 +640,61 @@
                         </div>
                     </div>
 
+                    @if($selectedAsn && $selectedAsn->activeAssignments->isNotEmpty())
+                        <!-- ======================================================== -->
+                        <!-- PANEL SASARAN AKTIF SAAT INI (GANTI / BATALKAN)         -->
+                        <!-- ======================================================== -->
+                        <div class="card border border-success border-opacity-25 bg-success bg-opacity-10 rounded-3 p-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-bold small text-success">
+                                    <i class="bi bi-check-circle-fill me-1"></i> Sasaran Aktif Saat Ini ({{ $selectedAsn->activeAssignments->count() }} Keluarga)
+                                </span>
+                                <small class="text-muted">Klik Ganti / Batal untuk melepas atau mengganti sasaran</small>
+                            </div>
+                            <div class="table-responsive bg-white rounded-2 border">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead class="table-light small">
+                                        <tr>
+                                            <th class="ps-3">Sasaran / Keluarga</th>
+                                            <th>Wilayah & RT/RW</th>
+                                            <th class="text-center pe-3" style="width: 150px;">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach($selectedAsn->activeAssignments as $act)
+                                            @php
+                                                $actChild = $act->items->firstWhere('target_type', 'child')?->child;
+                                                $actBumil = $act->items->firstWhere('target_type', 'pregnant_mother')?->pregnantMother;
+                                                $actName = $actChild?->member?->name ?? $actBumil?->member?->name ?? ($act->family->head_of_family_name ?? 'Sasaran');
+                                            @endphp
+                                            <tr>
+                                                <td class="ps-3">
+                                                    <div class="fw-bold text-dark small">{{ $actName }}</div>
+                                                    <small class="text-muted">KK: {{ $act->family->head_of_family_name ?? '-' }}</small>
+                                                </td>
+                                                <td class="small">
+                                                    {{ $act->family->village->name ?? '-' }}, Kec. {{ $act->family->village->subDistrict->name ?? '-' }}
+                                                    @if($act->family?->rt_rw_badge)
+                                                        <span class="badge bg-secondary bg-opacity-10 text-dark ms-1">{{ $act->family->rt_rw_badge }}</span>
+                                                    @endif
+                                                </td>
+                                                <td class="text-center pe-3">
+                                                    <button type="button"
+                                                        class="btn btn-outline-danger btn-sm rounded-pill px-2 py-0 btn-open-release-modal"
+                                                        style="font-size: 0.75rem;"
+                                                        data-release-url="{{ route('allocations.release', $act->id) }}"
+                                                        data-target-name="{{ $actName }}">
+                                                        <i class="bi bi-arrow-left-right me-1"></i> Ganti / Batal
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    @endif
+
                     <!-- ======================================================== -->
                     <!-- FORM FILTER PENCARIAN SASARAN (NAMA, ALAMAT, KEL, KEC, KAB) -->
                     <!-- ======================================================== -->
@@ -674,22 +729,40 @@
                                 </div>
 
                                 <!-- 2. Alamat -->
-                                <div class="col-md-6 col-12">
+                                <div class="col-md-3 col-12">
                                     <label class="form-label small text-muted mb-1" style="font-size: 0.75rem;">
                                         <i class="bi bi-geo-alt-fill text-danger"></i> Alamat / RT / RW:
                                     </label>
                                     <div class="input-group input-group-sm">
                                         <span class="input-group-text bg-white border-end-0"><i class="bi bi-house text-muted"></i></span>
-                                        <input type="text" name="search_address" class="form-control border-start-0" placeholder="Ketik jalan, RT/RW, posyandu..." value="{{ $searchAddress }}">
+                                        <input type="text" name="search_address" class="form-control border-start-0" placeholder="Ketik jalan, RT/RW..." value="{{ $searchAddress }}">
                                     </div>
                                 </div>
 
-                                <!-- 3. Kelurahan / Desa -->
+                                <!-- 2b. Puskesmas -->
+                                <div class="col-md-3 col-12">
+                                    <label class="form-label small text-muted mb-1" style="font-size: 0.75rem;">
+                                        <i class="bi bi-hospital text-danger"></i> Puskesmas:
+                                    </label>
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-hospital text-muted"></i></span>
+                                        <input type="text" name="search_puskesmas" class="form-control border-start-0" placeholder="Nama Puskesmas..." value="{{ $searchPuskesmas ?? '' }}">
+                                    </div>
+                                </div>
+
+                                <!-- 3. Kabupaten / Kota -->
                                 <div class="col-md-4 col-12">
                                     <label class="form-label small text-muted mb-1" style="font-size: 0.75rem;">
-                                        <i class="bi bi-pin-map text-success"></i> Kelurahan / Desa (Kel):
+                                        <i class="bi bi-building text-warning"></i> Kabupaten / Kota:
                                     </label>
-                                    <input type="text" name="search_kelurahan" class="form-control form-control-sm" placeholder="Nama Kelurahan / Desa..." value="{{ $searchKelurahan }}">
+                                    <select id="filter_district_select" name="search_district" class="form-select form-select-sm">
+                                        <option value="">-- Semua Kab / Kota --</option>
+                                        @foreach($allDistricts as $dist)
+                                            <option value="{{ $dist->id }}" {{ $searchDistrict == $dist->id || $searchDistrict == $dist->name ? 'selected' : '' }}>
+                                                {{ $dist->name }}
+                                            </option>
+                                        @endforeach
+                                    </select>
                                 </div>
 
                                 <!-- 4. Kecamatan -->
@@ -697,21 +770,18 @@
                                     <label class="form-label small text-muted mb-1" style="font-size: 0.75rem;">
                                         <i class="bi bi-signpost-2 text-info"></i> Kecamatan (Kec):
                                     </label>
-                                    <input type="text" name="search_kecamatan" class="form-control form-control-sm" placeholder="Nama Kecamatan..." value="{{ $searchKecamatan }}">
+                                    <select id="filter_sub_district_select" name="search_kecamatan" class="form-select form-select-sm" data-selected="{{ $searchKecamatan }}">
+                                        <option value="">-- Semua Kecamatan --</option>
+                                    </select>
                                 </div>
 
-                                <!-- 5. Kabupaten / Kota -->
+                                <!-- 5. Kelurahan / Desa -->
                                 <div class="col-md-4 col-12">
                                     <label class="form-label small text-muted mb-1" style="font-size: 0.75rem;">
-                                        <i class="bi bi-building text-warning"></i> Kabupaten / Kota:
+                                        <i class="bi bi-pin-map text-success"></i> Kelurahan / Desa (Kel):
                                     </label>
-                                    <select name="search_district" class="form-select form-select-sm">
-                                        <option value="">-- Semua Kab / Kota --</option>
-                                        @foreach($allDistricts as $dist)
-                                            <option value="{{ $dist->id }}" {{ $searchDistrict == $dist->id || $searchDistrict == $dist->name ? 'selected' : '' }}>
-                                                {{ $dist->name }}
-                                            </option>
-                                        @endforeach
+                                    <select id="filter_village_select" name="search_kelurahan" class="form-select form-select-sm" data-selected="{{ $searchKelurahan }}">
+                                        <option value="">-- Semua Kelurahan / Desa --</option>
                                     </select>
                                 </div>
                             </div>
@@ -794,7 +864,12 @@
                                             @endif
                                         </td>
                                         <td>
-                                            <div class="small fw-semibold text-dark">{{ $rec->village->name ?? '-' }}</div>
+                                            <div class="small fw-semibold text-dark">
+                                                {{ $rec->village->name ?? '-' }}
+                                                @if($rec->rt_rw_badge)
+                                                    <span class="badge bg-secondary bg-opacity-10 text-dark border ms-1" style="font-size: 0.7rem;">{{ $rec->rt_rw_badge }}</span>
+                                                @endif
+                                            </div>
                                             <small class="text-muted d-block">Kec. {{ $rec->village->subDistrict->name ?? '-' }}, {{ $rec->village->subDistrict->district->name ?? '-' }}</small>
                                             <small class="text-secondary d-block" style="font-size: 0.75rem;">{{ Str::limit($rec->address, 40) }}</small>
                                             @if(!empty($rec->match_level) && ($rec->proximity_score ?? 0) > 0)
@@ -918,15 +993,15 @@
                         </div>
                     </div>
 
-                    <!-- Shortcut Pilihan Cepat Durasi -->
+                    <!-- Shortcut Pilihan Cepat Durasi (Sesuai SE) -->
                     <div class="mt-3">
-                        <label class="form-label small text-muted mb-1 d-block">Pilihan Cepat Durasi Pendampingan:</label>
+                        <label class="form-label small text-muted mb-1 d-block">Pilihan Cepat Durasi Pendampingan (SE):</label>
                         <div class="btn-group btn-group-sm w-100" role="group">
-                            <button type="button" class="btn btn-outline-secondary" onclick="setQuickAssignDuration(1)">1 Bulan</button>
-                            <button type="button" class="btn btn-outline-secondary active" onclick="setQuickAssignDuration(3)">3 Bulan (Standar)</button>
+                            <button type="button" class="btn btn-outline-secondary" onclick="setQuickAssignDays(56)">56 Hari (Balita)</button>
+                            <button type="button" class="btn btn-outline-secondary active" onclick="setQuickAssignDays(90)">90 Hari (Bumil KEK)</button>
                             <button type="button" class="btn btn-outline-secondary" onclick="setQuickAssignDuration(6)">6 Bulan</button>
                         </div>
-                        <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">*Atau pilih tanggal langsung melalui kalender di atas.</small>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">*Standar SE: 56 hari untuk Balita Gizi Kurang dan 90 hari untuk Ibu Hamil KEK.</small>
                     </div>
                 </div>
                 <div class="modal-footer bg-light py-2">
@@ -940,6 +1015,57 @@
     </div>
 </div>
 @endif
+
+<!-- Modal Ganti / Batalkan Sasaran -->
+<div class="modal fade" id="modalReleaseTarget" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-arrow-left-right me-2"></i>Ganti / Batalkan Sasaran</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="releaseTargetForm" method="POST" action="">
+                @csrf
+                <div class="modal-body p-4">
+                    <div class="alert alert-light border mb-3">
+                        <div class="small text-muted">Sasaran Aktif:</div>
+                        <div class="fw-bold text-dark" id="releaseTargetName">-</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Pilih Tindakan <span class="text-danger">*</span></label>
+                        <select name="action_mode" class="form-select" required>
+                            <option value="replace">Ganti Sasaran (Lepas sasaran lama &amp; pilih sasaran baru)</option>
+                            <option value="cancel">Batalkan Sasaran (Lepas sasaran agar bisa dipilih ASN lain)</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Alasan <span class="text-danger">*</span></label>
+                        <select name="reason" class="form-select" required>
+                            <option value="Jarak domisili terlalu jauh">Jarak domisili terlalu jauh</option>
+                            <option value="Sasaran pindah domisili / tidak ditemukan">Sasaran pindah domisili / tidak ditemukan</option>
+                            <option value="Duplikasi data sasaran">Duplikasi data sasaran</option>
+                            <option value="Penyesuaian beban pendampingan">Penyesuaian beban pendampingan</option>
+                            <option value="Lainnya">Lainnya</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">Catatan Tambahan</label>
+                        <textarea name="notes" rows="2" class="form-control" placeholder="Keterangan singkat (opsional)..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 px-4 pb-4">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">
+                        <i class="bi bi-check-circle me-1"></i> Konfirmasi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 
 @push('scripts')
 <script>
@@ -976,13 +1102,107 @@
                     const mm = String(today.getMonth() + 1).padStart(2, '0');
                     const dd = String(today.getDate()).padStart(2, '0');
                     document.getElementById('assign_start_date').value = `${yyyy}-${mm}-${dd}`;
-                    setQuickAssignDuration(3);
+                    const tType = this.getAttribute('data-target-type') || '';
+                    setQuickAssignDays(tType === 'child' ? 56 : 90);
 
                     assignModal.show();
                 });
             });
         }
+
+        // Cascading filter wilayah (Kabupaten/Kota -> Kecamatan -> Kelurahan/Desa)
+        const distSel = document.getElementById('filter_district_select');
+        const subSel = document.getElementById('filter_sub_district_select');
+        const vilSel = document.getElementById('filter_village_select');
+
+        function loadFilterVillages(subId, preselectVil) {
+            if (!vilSel) return;
+            vilSel.innerHTML = '<option value="">-- Semua Kelurahan / Desa --</option>';
+            if (!subId) return;
+            fetch(`/api/wilayah/desa/${subId}`)
+                .then(r => r.json())
+                .then(items => {
+                    items.forEach(item => {
+                        const opt = document.createElement('option');
+                        opt.value = item.id;
+                        opt.textContent = item.name;
+                        if (preselectVil && (String(preselectVil) === String(item.id) || String(preselectVil).toLowerCase() === item.name.toLowerCase())) {
+                            opt.selected = true;
+                        }
+                        vilSel.appendChild(opt);
+                    });
+                });
+        }
+
+        function loadFilterSubDistricts(distId, preselectSub, preselectVil) {
+            if (!subSel) return;
+            subSel.innerHTML = '<option value="">-- Semua Kecamatan --</option>';
+            if (vilSel) vilSel.innerHTML = '<option value="">-- Semua Kelurahan / Desa --</option>';
+            if (!distId) return;
+            fetch(`/api/wilayah/kecamatan/${distId}`)
+                .then(r => r.json())
+                .then(items => {
+                    let matchedSubId = '';
+                    items.forEach(item => {
+                        const opt = document.createElement('option');
+                        opt.value = item.id;
+                        opt.textContent = item.name;
+                        if (preselectSub && (String(preselectSub) === String(item.id) || String(preselectSub).toLowerCase() === item.name.toLowerCase())) {
+                            opt.selected = true;
+                            matchedSubId = item.id;
+                        }
+                        subSel.appendChild(opt);
+                    });
+                    if (matchedSubId) {
+                        loadFilterVillages(matchedSubId, preselectVil);
+                    }
+                });
+        }
+
+        if (distSel && subSel && vilSel) {
+            const initSub = subSel.getAttribute('data-selected') || '';
+            const initVil = vilSel.getAttribute('data-selected') || '';
+            if (distSel.value) {
+                loadFilterSubDistricts(distSel.value, initSub, initVil);
+            }
+            distSel.addEventListener('change', function () {
+                loadFilterSubDistricts(this.value, '', '');
+            });
+            subSel.addEventListener('change', function () {
+                loadFilterVillages(this.value, '');
+            });
+        }
+
+        // Modal Ganti / Batalkan Sasaran
+        const releaseModalEl = document.getElementById('modalReleaseTarget');
+        if (releaseModalEl) {
+            const releaseModal = new bootstrap.Modal(releaseModalEl);
+            const releaseForm = document.getElementById('releaseTargetForm');
+            const releaseTargetName = document.getElementById('releaseTargetName');
+            document.querySelectorAll('.btn-open-release-modal').forEach(function(btn) {
+                btn.addEventListener('click', function () {
+                    releaseForm.action = this.getAttribute('data-release-url');
+                    releaseTargetName.textContent = this.getAttribute('data-target-name') || 'Sasaran';
+                    releaseModal.show();
+                });
+            });
+        }
     });
+
+    function setQuickAssignDays(days) {
+        const startInput = document.getElementById('assign_start_date');
+        const endInput = document.getElementById('assign_end_date');
+        if (!startInput || !endInput) return;
+
+        let startDate = startInput.value ? new Date(startInput.value) : new Date();
+        let endDate = new Date(startDate);
+        endDate.setDate(endDate.getDate() + parseInt(days));
+
+        const yyyy = endDate.getFullYear();
+        const mm = String(endDate.getMonth() + 1).padStart(2, '0');
+        const dd = String(endDate.getDate()).padStart(2, '0');
+        endInput.value = `${yyyy}-${mm}-${dd}`;
+    }
 
     function setQuickAssignDuration(months) {
         const startInput = document.getElementById('assign_start_date');

@@ -37,7 +37,7 @@
         /* Sidebar Styling (Kinerja Jabar Clean White Style) */
         .sidebar {
             width: var(--sidebar-width);
-            min-height: 100vh;
+            height: 100vh;
             background: #ffffff;
             color: #334155;
             position: fixed;
@@ -47,16 +47,34 @@
             border-right: 1px solid #eef2f6;
             box-shadow: 2px 0 12px rgba(0, 0, 0, 0.02);
             transition: all 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
         }
 
         .sidebar-brand {
             padding: 1.25rem 1.25rem;
             border-bottom: 1px solid #f1f5f9;
             background: #ffffff;
+            flex-shrink: 0;
         }
 
         .sidebar-nav {
-            padding: 0.85rem 0.25rem;
+            padding: 0.85rem 0.25rem 2rem;
+            flex: 1 1 auto;
+            overflow-y: auto;
+            overflow-x: hidden;
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
+
+        .sidebar-nav::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .sidebar-nav::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 6px;
         }
 
         .sidebar-nav .nav-link {
@@ -129,6 +147,8 @@
         /* Content Area */
         .main-wrapper {
             margin-left: var(--sidebar-width);
+            width: calc(100% - var(--sidebar-width));
+            min-width: 0;
             min-height: 100vh;
             display: flex;
             flex-direction: column;
@@ -177,6 +197,9 @@
         .content-body {
             padding: 1.75rem 2.25rem;
             flex-grow: 1;
+            min-width: 0;
+            max-width: 100%;
+            overflow-x: hidden;
         }
 
         /* Modern Card Styling */
@@ -217,6 +240,7 @@
         }
         body.sidebar-collapsed .main-wrapper {
             margin-left: 0;
+            width: 100%;
         }
 
         @media (max-width: 991.98px) {
@@ -229,6 +253,10 @@
             }
             .main-wrapper {
                 margin-left: 0;
+                width: 100%;
+            }
+            .content-body {
+                padding: 1.25rem 1rem;
             }
         }
     </style>
@@ -265,7 +293,7 @@
                     <i class="bi bi-geo-alt-fill"></i> Alokasi Wilayah Domisili
                 </a>
                 <a href="{{ route('interventions.index') }}" class="nav-link {{ request()->routeIs('interventions.index') ? 'active' : '' }}">
-                    <i class="bi bi-egg-fried"></i> Rekap PMT & Telur Dinas
+                    <i class="bi bi-egg-fried"></i> Rekap Telur Dinas
                 </a>
 
                 <div class="nav-section-title">Pendampingan Saya (JPT)</div>
@@ -302,9 +330,6 @@
                 <a href="{{ route('allocations.index') }}" class="nav-link {{ request()->routeIs('allocations.*') ? 'active' : '' }}">
                     <i class="bi bi-geo-alt-fill text-warning"></i> Pilih Sasaran Dampingan
                 </a>
-                <a href="{{ route('targets.index') }}" class="nav-link {{ request()->routeIs('targets.*') ? 'active' : '' }}">
-                    <i class="bi bi-people-fill"></i> Data Semua Sasaran
-                </a>
                 <a href="{{ route('eggs.index') }}" class="nav-link {{ request()->routeIs('eggs.*') ? 'active' : '' }}">
                     <i class="bi bi-egg-fried text-warning"></i> Distribusi Telur
                 </a>
@@ -333,7 +358,7 @@
                     <i class="bi bi-people-fill text-warning"></i> Data Sasaran Wilayah
                 </a>
                 <a href="{{ route('interventions.index') }}" class="nav-link {{ request()->routeIs('interventions.index') ? 'active' : '' }}">
-                    <i class="bi bi-egg-fried text-success"></i> Monitoring PMT ASN
+                    <i class="bi bi-egg-fried text-success"></i> Monitoring Telur ASN
                 </a>
             @else
                 <div class="nav-section-title">Menu Utama</div>
@@ -347,7 +372,7 @@
                     <i class="bi bi-person-heart"></i> Peran ASN Pendamping
                 </a>
                 <a href="{{ route('interventions.index') }}" class="nav-link {{ request()->routeIs('interventions.index') ? 'active' : '' }}">
-                    <i class="bi bi-egg-fried"></i> Rekap PMT & Telur ASN
+                    <i class="bi bi-egg-fried"></i> Rekap Telur ASN
                 </a>
                 <a href="{{ route('allocations.index') }}" class="nav-link {{ request()->routeIs('allocations.*') ? 'active' : '' }}">
                     <i class="bi bi-geo-alt-fill"></i> Alokasi Wilayah Domisili
@@ -371,14 +396,27 @@
 
             @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram())
                 <div class="nav-section-title">Administrasi & Master</div>
+                @if(Auth::user()->isSuperAdmin() || Auth::user()->isSekda())
+                    <a href="{{ route('jpt.monitoring.index') }}" class="nav-link {{ request()->routeIs('jpt.monitoring.*') ? 'active' : '' }}"><i class="bi bi-building-check"></i> Pemantauan Seluruh JPT</a>
+                @endif
+                <a href="{{ route('opd.monitoring.index') }}" class="nav-link {{ request()->routeIs('opd.monitoring.*') ? 'active' : '' }}"><i class="bi bi-diagram-3-fill"></i> Pemantauan Capaian OPD</a>
+                <a href="{{ route('admin.users.index') }}" class="nav-link {{ request()->routeIs('admin.users.*') ? 'active' : '' }}"><i class="bi bi-people-fill"></i> Kelola User & Password</a>
                 <a href="{{ route('admin.asn.index') }}" class="nav-link {{ request()->routeIs('admin.asn.*') ? 'active' : '' }}"><i class="bi bi-person-badge-fill"></i> Kelola ASN & Kuota</a>
                 <a href="{{ route('admin.parameter.index') }}" class="nav-link {{ request()->routeIs('admin.parameter.*') ? 'active' : '' }}"><i class="bi bi-sliders"></i> Master Parameter</a>
                 <a href="{{ route('admin.import.index') }}" class="nav-link {{ request()->routeIs('admin.import.*') ? 'active' : '' }}"><i class="bi bi-file-earmark-spreadsheet-fill"></i> Import Data Excel</a>
                 <a href="{{ route('admin.audit.index') }}" class="nav-link {{ request()->routeIs('admin.audit.*') ? 'active' : '' }}"><i class="bi bi-journal-text"></i> Audit Trail</a>
+            @elseif(Auth::user()->isSekda())
+                <div class="nav-section-title">Pemantauan Eksekutif</div>
+                <a href="{{ route('jpt.monitoring.index') }}" class="nav-link {{ request()->routeIs('jpt.monitoring.*') ? 'active' : '' }}"><i class="bi bi-building-check"></i> Pemantauan Seluruh JPT</a>
+                <a href="{{ route('opd.monitoring.index') }}" class="nav-link {{ request()->routeIs('opd.monitoring.*') ? 'active' : '' }}"><i class="bi bi-diagram-3-fill"></i> Pemantauan Capaian OPD</a>
             @endif
 
+            @if(Auth::user()->asnProfile)
+                <a href="{{ route('reports.asn.index') }}" class="nav-link {{ request()->routeIs('reports.asn.*') ? 'active' : '' }}"><i class="bi bi-file-earmark-text-fill text-primary"></i> Report Summary</a>
+            @endif
+
+            <div class="nav-section-title">Informasi & Panduan</div>
             @if(!Auth::user()->isAsnPendamping() && !Auth::user()->isJpt())
-                <div class="nav-section-title">Informasi & Panduan</div>
                 <a href="{{ route('panduan.pendampingan') }}" class="nav-link {{ request()->routeIs('panduan.pendampingan') ? 'active' : '' }}">
                     <i class="bi bi-diagram-3-fill text-success"></i> Alur & Panduan ASN
                 </a>
@@ -386,6 +424,9 @@
                     <i class="bi bi-shield-heart-fill text-warning"></i> Filosofi Logo
                 </a>
             @endif
+            <a href="{{ route('faq.index') }}" class="nav-link {{ request()->routeIs('faq.*') ? 'active' : '' }}">
+                <i class="bi bi-question-circle-fill text-info"></i> FAQ &amp; Bantuan
+            </a>
         </nav>
 
 

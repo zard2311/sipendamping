@@ -86,19 +86,19 @@ class AsnProfile extends Model
         return match ($code) {
             'JPT', 'SEKDA' => [
                 'total' => 10,
-                'gizi_kurang' => 5,
-                'bumil_kek' => 5,
-                'type' => 'fixed',
+                'gizi_kurang' => 10,
+                'bumil_kek' => 10,
+                'type' => 'flexible',
                 'label' => $this->jabatan?->name ?? 'JPT / Sekretaris Daerah',
-                'description' => '10 Sasaran (5 Balita Gizi Kurang & 5 Ibu Hamil KEK)'
+                'description' => '10 Sasaran Fleksibel (Balita Gizi Kurang dan/atau Ibu Hamil KEK)'
             ],
             'ADMINISTRATOR', 'JA', 'JF_MADYA', 'JF_UTAMA' => [
                 'total' => 5,
-                'gizi_kurang' => 3,
-                'bumil_kek' => 2,
-                'type' => 'fixed',
+                'gizi_kurang' => 5,
+                'bumil_kek' => 5,
+                'type' => 'flexible',
                 'label' => $this->jabatan?->name ?? 'Administrator / JF Madya / JF Utama',
-                'description' => '5 Sasaran (3 Balita Gizi Kurang & 2 Ibu Hamil KEK)'
+                'description' => '5 Sasaran Fleksibel (Balita Gizi Kurang dan/atau Ibu Hamil KEK)'
             ],
             default => [
                 'total' => 1,

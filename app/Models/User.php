@@ -24,6 +24,8 @@ class User extends Authenticatable
         'sub_district_id',
         'village_id',
         'is_active',
+        'must_change_password',
+        'password_changed_at',
         'last_login_at',
     ];
 
@@ -39,6 +41,8 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'must_change_password' => 'boolean',
+            'password_changed_at' => 'datetime',
         ];
     }
 
@@ -50,6 +54,11 @@ class User extends Authenticatable
     public function auditLogs(): HasMany
     {
         return $this->hasMany(AuditLog::class);
+    }
+
+    public function passwordHistories(): HasMany
+    {
+        return $this->hasMany(PasswordHistory::class);
     }
 
     public function assignedFollowUps(): HasMany
@@ -76,6 +85,18 @@ class User extends Authenticatable
     public function isSuperAdmin(): bool
     {
         return $this->role === 'super_admin';
+    }
+
+    public function isSekda(): bool
+    {
+        if ($this->asnProfile) {
+            $code = strtoupper((string) ($this->asnProfile->jabatan?->code ?? ''));
+            if ($code === 'SEKDA' || $this->asnProfile->jabatan_id === 7) {
+                return true;
+            }
+        }
+
+        return str_contains(strtoupper($this->name ?? ''), 'SEKRETARIS DAERAH');
     }
 
     public function isAdminProgram(): bool

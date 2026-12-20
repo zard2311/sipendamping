@@ -480,5 +480,13 @@ class DashboardController extends Controller
     {
         return view('panduan_pendampingan');
     }
+
+    /**
+     * Halaman FAQ & Pusat Bantuan ASN
+     */
+    public function faq()
+    {
+        return view('faq');
+    }
 }
 
