@@ -693,12 +693,19 @@
                                 <tr>
                                     <th>Waktu</th>
                                     <th>Aksi</th>
+                                    <th>Nama File</th>
                                     <th>Pengguna</th>
                                     <th>Keterangan</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach($recentImports as $log)
+                                    @php
+                                        $uploadedName = $log->new_values['filename'] ?? null;
+                                        if (!$uploadedName && preg_match('/Impor Excel (?:Sasaran|ASN) \(([^)]+)\)/', (string) $log->description, $m)) {
+                                            $uploadedName = $m[1];
+                                        }
+                                    @endphp
                                     <tr>
                                         <td>{{ $log->created_at->format('d/m/Y H:i') }} WIB</td>
                                         <td>
@@ -706,6 +713,15 @@
                                                 <span class="badge bg-success bg-opacity-10 text-success">Impor Sasaran</span>
                                             @else
                                                 <span class="badge bg-primary bg-opacity-10 text-primary">Impor ASN</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            @if($uploadedName)
+                                                <span class="badge bg-light text-dark border fw-semibold">
+                                                    <i class="bi bi-file-earmark-excel text-success me-1"></i>{{ $uploadedName }}
+                                                </span>
+                                            @else
+                                                <span class="text-muted small">-</span>
                                             @endif
                                         </td>
                                         <td>{{ $log->user->name ?? 'Administrator' }}</td>

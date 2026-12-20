@@ -398,7 +398,7 @@ class ExcelImportService
     /**
      * Impor Data Sasaran (Balita Gizi Kurang & Bumil KEK)
      */
-    public function importSasaran(string $filePath, ?string $forceTargetType = null): array
+    public function importSasaran(string $filePath, ?string $forceTargetType = null, ?string $originalFilename = null): array
     {
         if (function_exists('set_time_limit')) {
             @set_time_limit(0);
@@ -653,11 +653,18 @@ class ExcelImportService
         }
 
         // Catat Audit Trail
+        $fileLabel = $originalFilename ? basename($originalFilename) : basename($filePath);
         AuditLog::create([
             'user_id' => auth()->id(),
             'action' => 'IMPORT_EXCEL_SASARAN',
             'module' => 'Data Sasaran',
-            'description' => "Impor Excel Sasaran: diproses {$processed} baris, {$success} berhasil, " . count($errors) . " kendala.",
+            'description' => "Impor Excel Sasaran ({$fileLabel}): diproses {$processed} baris, {$success} berhasil, " . count($errors) . " kendala.",
+            'new_values' => [
+                'filename' => $fileLabel,
+                'processed' => $processed,
+                'success' => $success,
+                'errors_count' => count($errors),
+            ],
             'ip_address' => request()->ip(),
             'user_agent' => request()->userAgent(),
         ]);
@@ -674,7 +681,7 @@ class ExcelImportService
     /**
      * Impor Data ASN Pendamping
      */
-    public function importAsn(string $filePath): array
+    public function importAsn(string $filePath, ?string $originalFilename = null): array
     {
         if (function_exists('set_time_limit')) {
             @set_time_limit(0);
@@ -868,11 +875,18 @@ class ExcelImportService
             }
         }
 
+        $fileLabel = $originalFilename ? basename($originalFilename) : basename($filePath);
         AuditLog::create([
             'user_id' => auth()->id(),
             'action' => 'IMPORT_EXCEL_ASN',
             'module' => 'Administrasi ASN',
-            'description' => "Impor Excel ASN: diproses {$processed} baris, {$success} berhasil, " . count($errors) . " kendala.",
+            'description' => "Impor Excel ASN ({$fileLabel}): diproses {$processed} baris, {$success} berhasil, " . count($errors) . " kendala.",
+            'new_values' => [
+                'filename' => $fileLabel,
+                'processed' => $processed,
+                'success' => $success,
+                'errors_count' => count($errors),
+            ],
             'ip_address' => request()->ip(),
             'user_agent' => request()->userAgent(),
         ]);

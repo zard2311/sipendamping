@@ -366,7 +366,7 @@ class TargetAndInterventionController extends Controller
         ]);
 
         $file = $request->file('excel_file');
-        $result = $excelService->importSasaran($file->getRealPath(), $request->target_type);
+        $result = $excelService->importSasaran($file->getRealPath(), $request->target_type, $file->getClientOriginalName());
 
         if (!$result['status']) {
             return back()->with('error', 'Gagal Impor Excel: ' . ($result['message'] ?? 'Terjadi kesalahan saat memproses data.'));

@@ -259,7 +259,7 @@ class MasterAdminController extends Controller
         ]);
 
         $file = $request->file('excel_file');
-        $result = $excelService->importSasaran($file->getRealPath(), 'balita');
+        $result = $excelService->importSasaran($file->getRealPath(), 'balita', $file->getClientOriginalName());
 
         if ($result['status']) {
             return redirect()->route('admin.import.index', ['tab' => 'balita'])
@@ -286,7 +286,7 @@ class MasterAdminController extends Controller
         ]);
 
         $file = $request->file('excel_file');
-        $result = $excelService->importSasaran($file->getRealPath(), 'bumil_kek');
+        $result = $excelService->importSasaran($file->getRealPath(), 'bumil_kek', $file->getClientOriginalName());
 
         if ($result['status']) {
             return redirect()->route('admin.import.index', ['tab' => 'bumil'])
@@ -314,7 +314,7 @@ class MasterAdminController extends Controller
         ]);
 
         $file = $request->file('excel_file');
-        $result = $excelService->importSasaran($file->getRealPath(), $request->force_target_type);
+        $result = $excelService->importSasaran($file->getRealPath(), $request->force_target_type, $file->getClientOriginalName());
 
         $tab = ($request->force_target_type === 'bumil_kek') ? 'bumil' : 'balita';
 
@@ -343,7 +343,7 @@ class MasterAdminController extends Controller
         ]);
 
         $file = $request->file('excel_file');
-        $result = $excelService->importAsn($file->getRealPath());
+        $result = $excelService->importAsn($file->getRealPath(), $file->getClientOriginalName());
 
         if ($result['status']) {
             return redirect()->route('admin.import.index', ['tab' => 'asn'])
