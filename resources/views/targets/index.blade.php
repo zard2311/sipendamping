@@ -178,6 +178,27 @@
                     </span>
                 </div>
             </div>
+        @else
+            <div class="row g-2 align-items-center mt-2 pt-2 border-top">
+                <div class="col-md-4">
+                    <div class="d-flex align-items-center">
+                        <label class="small text-muted me-2 text-nowrap fw-semibold"><i class="bi bi-shield-check me-1 text-success"></i>Status Sasaran:</label>
+                        <select name="target_status" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="active" {{ ($targetStatusFilter ?? 'active') === 'active' ? 'selected' : '' }}>Sasaran Aktif ({{ number_format($totalActiveBumil ?? 0) }})</option>
+                            <option value="excluded" {{ ($targetStatusFilter ?? '') === 'excluded' ? 'selected' : '' }}>Dikeluarkan dari Sasaran ({{ number_format($totalExcludedBumil ?? 0) }})</option>
+                            <option value="all" {{ ($targetStatusFilter ?? '') === 'all' ? 'selected' : '' }}>Semua Status</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-8 text-md-end text-muted small">
+                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 me-1">
+                        <i class="bi bi-check-circle me-1"></i>Aktif: {{ number_format($totalActiveBumil ?? 0) }}
+                    </span>
+                    <span class="badge bg-secondary bg-opacity-10 text-secondary border me-1">
+                        <i class="bi bi-archive me-1"></i>Dikeluarkan: {{ number_format($totalExcludedBumil ?? 0) }}
+                    </span>
+                </div>
+            </div>
         @endif
     </form>
 </div>
@@ -245,7 +266,9 @@
                         <th>Posyandu / Puskesmas</th>
                         <th class="text-center">Status</th>
                         <th>ASN Pendamping</th>
-                        <th class="text-center">Aksi</th>
+                        @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram())
+                            <th class="text-center">Aksi</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
@@ -365,41 +388,56 @@
                                     </div>
                                 @endif
                             </td>
-                            <td class="text-center">
-                                @if($child->isExcluded())
-                                    <div>
-                                        <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill px-2 py-1 mb-1 d-inline-block text-truncate" style="max-width: 140px; font-size: 0.7rem;" title="{{ $child->exclusion_reason }}: {{ $child->exclusion_notes }}">
-                                            <i class="bi bi-x-circle me-1"></i>{{ $child->exclusion_reason ?? 'Dikeluarkan' }}
-                                        </span>
-                                        @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram() || Auth::user()->isPuskesmas())
+                            @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram())
+                                @php
+                                    $childNutritionVal = $child->latest_underweight_status === 'gizi_buruk'
+                                        ? 'gizi_buruk'
+                                        : ($child->latest_stunting_status === 'indikasi_stunting'
+                                            ? 'stunting'
+                                            : ($child->latest_underweight_status === 'indikasi_underweight' ? 'gizi_kurang' : 'normal'));
+                                @endphp
+                                <td class="text-center">
+                                    <div class="d-flex flex-column gap-1 align-items-center">
+                                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill fw-semibold btn-open-edit-child-modal"
+                                            style="font-size: 0.725rem;"
+                                            data-update-url="{{ route('targets.children.update', $child->id) }}"
+                                            data-name="{{ $member->name }}"
+                                            data-nik="{{ $member->nik }}"
+                                            data-gender="{{ $member->gender }}"
+                                            data-birth-date="{{ $member->birth_date ? \Carbon\Carbon::parse($member->birth_date)->format('Y-m-d') : '' }}"
+                                            data-head-name="{{ $family->head_of_family_name ?? '' }}"
+                                            data-address="{{ $family->address ?? '' }}"
+                                            data-nutrition="{{ $childNutritionVal }}">
+                                            <i class="bi bi-pencil-square me-1"></i> Edit
+                                        </button>
+                                        @if($child->isExcluded())
+                                            <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill px-2 py-1 d-inline-block text-truncate" style="max-width: 140px; font-size: 0.7rem;" title="{{ $child->exclusion_reason }}: {{ $child->exclusion_notes }}">
+                                                <i class="bi bi-x-circle me-1"></i>{{ $child->exclusion_reason ?? 'Dikeluarkan' }}
+                                            </span>
                                             <form method="POST" action="{{ route('targets.children.restore', $child->id) }}" onsubmit="return confirm('Pulihkan balita {{ addslashes($member->name) }} kembali ke sasaran aktif?');">
                                                 @csrf
                                                 <button type="submit" class="btn btn-outline-success btn-sm py-0 px-2 rounded-pill fw-semibold" style="font-size: 0.725rem;">
                                                     <i class="bi bi-arrow-counterclockwise me-1"></i> Pulihkan
                                                 </button>
                                             </form>
+                                        @else
+                                            <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 rounded-pill fw-semibold btn-open-exclude-modal shadow-sm"
+                                                style="font-size: 0.725rem;"
+                                                data-child-id="{{ $child->id }}"
+                                                data-child-name="{{ $member->name }}"
+                                                data-child-age="{{ $child->age_in_months }}"
+                                                data-is-over-age="{{ $child->isOverFiveYears() ? '1' : '0' }}"
+                                                data-assigned-asn="{{ $assignedAsn ? $assignedAsn->name : '' }}">
+                                                <i class="bi bi-box-arrow-right me-1"></i> Keluarkan
+                                            </button>
                                         @endif
                                     </div>
-                                @else
-                                    @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram() || Auth::user()->isPuskesmas())
-                                        <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2 rounded-pill fw-semibold btn-open-exclude-modal shadow-sm"
-                                            style="font-size: 0.725rem;"
-                                            data-child-id="{{ $child->id }}"
-                                            data-child-name="{{ $member->name }}"
-                                            data-child-age="{{ $child->age_in_months }}"
-                                            data-is-over-age="{{ $child->isOverFiveYears() ? '1' : '0' }}"
-                                            data-assigned-asn="{{ $assignedAsn ? $assignedAsn->name : '' }}">
-                                            <i class="bi bi-box-arrow-right me-1"></i> Keluarkan
-                                        </button>
-                                    @else
-                                        <span class="text-muted small">-</span>
-                                    @endif
-                                @endif
-                            </td>
+                                </td>
+                            @endif
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center py-5 text-muted">
+                            <td colspan="{{ (Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram()) ? 7 : 6 }}" class="text-center py-5 text-muted">
                                 <i class="bi bi-info-circle fs-2 d-block mb-2 text-secondary"></i>
                                 Tidak ada data balita gizi kurang yang sesuai dengan kriteria filter.
                             </td>
@@ -429,6 +467,9 @@
                         <th>Posyandu / Puskesmas</th>
                         <th class="text-center">Status</th>
                         <th>ASN Pendamping</th>
+                        @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram())
+                            <th class="text-center">Aksi</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
@@ -471,7 +512,11 @@
                                 </div>
                             </td>
                             <td class="text-center">
-                                @if($assignedAsn)
+                                @if($bumil->isExcluded())
+                                    <span class="badge bg-secondary p-2 rounded-2 fw-semibold">
+                                        <i class="bi bi-x-circle me-1"></i> Dikeluarkan
+                                    </span>
+                                @elseif($assignedAsn)
                                     <span class="badge bg-danger bg-opacity-10 text-danger p-2 rounded-2 fw-semibold">
                                         <i class="bi bi-lock-fill me-1"></i> Terpilih
                                     </span>
@@ -530,10 +575,49 @@
                                     </div>
                                 @endif
                             </td>
+                            @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram())
+                                <td class="text-center">
+                                    <div class="d-flex flex-column gap-1 align-items-center">
+                                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill fw-semibold btn-open-edit-bumil-modal"
+                                            style="font-size: 0.725rem;"
+                                            data-update-url="{{ route('targets.bumil.update', $bumil->id) }}"
+                                            data-name="{{ $member->name }}"
+                                            data-nik="{{ $member->nik }}"
+                                            data-birth-date="{{ $member->birth_date ? \Carbon\Carbon::parse($member->birth_date)->format('Y-m-d') : '' }}"
+                                            data-head-name="{{ $family->head_of_family_name ?? '' }}"
+                                            data-address="{{ $family->address ?? '' }}"
+                                            data-lila="{{ $bumil->initial_lila }}"
+                                            data-hb="{{ $bumil->initial_hb }}"
+                                            data-hpht="{{ $bumil->hpht ? \Carbon\Carbon::parse($bumil->hpht)->format('Y-m-d') : '' }}"
+                                            data-hpl="{{ $bumil->hpl ? \Carbon\Carbon::parse($bumil->hpl)->format('Y-m-d') : '' }}">
+                                            <i class="bi bi-pencil-square me-1"></i> Edit
+                                        </button>
+                                        @if($bumil->isExcluded())
+                                            <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary border-opacity-25 rounded-pill px-2 py-1 d-inline-block text-truncate" style="max-width: 140px; font-size: 0.7rem;" title="{{ $bumil->exclusion_reason }}: {{ $bumil->exclusion_notes }}">
+                                                <i class="bi bi-x-circle me-1"></i>{{ $bumil->exclusion_reason ?? 'Dikeluarkan' }}
+                                            </span>
+                                            <form method="POST" action="{{ route('targets.bumil.restore', $bumil->id) }}" onsubmit="return confirm('Pulihkan ibu hamil {{ addslashes($member->name) }} kembali ke sasaran aktif?');">
+                                                @csrf
+                                                <button type="submit" class="btn btn-outline-success btn-sm py-0 px-2 rounded-pill fw-semibold" style="font-size: 0.725rem;">
+                                                    <i class="bi bi-arrow-counterclockwise me-1"></i> Pulihkan
+                                                </button>
+                                            </form>
+                                        @else
+                                            <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 rounded-pill fw-semibold btn-open-exclude-bumil-modal shadow-sm"
+                                                style="font-size: 0.725rem;"
+                                                data-exclude-url="{{ route('targets.bumil.exclude', $bumil->id) }}"
+                                                data-bumil-name="{{ $member->name }}"
+                                                data-assigned-asn="{{ $assignedAsn ? $assignedAsn->name : '' }}">
+                                                <i class="bi bi-box-arrow-right me-1"></i> Keluarkan
+                                            </button>
+                                        @endif
+                                    </div>
+                                </td>
+                            @endif
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="text-center py-5 text-muted">
+                            <td colspan="{{ (Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram()) ? 7 : 6 }}" class="text-center py-5 text-muted">
                                 <i class="bi bi-info-circle fs-2 d-block mb-2 text-secondary"></i>
                                 Tidak ada data ibu hamil KEK yang sesuai dengan kriteria filter.
                             </td>
@@ -810,6 +894,84 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         });
     }
+
+    @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram())
+    // Modal Exclude Bumil Target
+    const excludeBumilModalEl = document.getElementById('modalExcludeBumil');
+    if (excludeBumilModalEl) {
+        const excludeBumilModal = new bootstrap.Modal(excludeBumilModalEl);
+        document.querySelectorAll('.btn-open-exclude-bumil-modal').forEach(function(btn) {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                document.getElementById('formExcludeBumil').action = this.getAttribute('data-exclude-url');
+                document.getElementById('exclude_bumil_name').innerText = this.getAttribute('data-bumil-name') || '-';
+                const assignedAsn = this.getAttribute('data-assigned-asn') || '';
+                const asnAlert = document.getElementById('exclude_bumil_asn_alert');
+                const asnNameSpan = document.getElementById('exclude_bumil_asn_name');
+                if (assignedAsn) {
+                    asnAlert.classList.remove('d-none');
+                    asnNameSpan.innerText = assignedAsn;
+                } else {
+                    asnAlert.classList.add('d-none');
+                }
+                excludeBumilModal.show();
+            });
+        });
+    }
+
+    // Modal Edit Sasaran (Balita & Bumil)
+    const editModalEl = document.getElementById('modalEditSasaran');
+    if (editModalEl) {
+        const editModal = new bootstrap.Modal(editModalEl);
+        const editForm = document.getElementById('formEditSasaran');
+        const editTitle = document.getElementById('editModalTitleText');
+        const editBalitaWrap = document.getElementById('editBalitaFields');
+        const editBumilWrap = document.getElementById('editBumilFields');
+        const editGenderWrap = document.getElementById('editGenderWrap');
+
+        document.querySelectorAll('.btn-open-edit-child-modal').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                editForm.action = this.getAttribute('data-update-url');
+                editTitle.textContent = 'Edit Data Sasaran Balita';
+                document.getElementById('edit_name').value = this.getAttribute('data-name') || '';
+                document.getElementById('edit_nik').value = this.getAttribute('data-nik') || '';
+                document.getElementById('edit_gender').value = this.getAttribute('data-gender') || 'L';
+                document.getElementById('edit_birth_date').value = this.getAttribute('data-birth-date') || '';
+                document.getElementById('edit_birth_date').required = true;
+                document.getElementById('edit_head_name').value = this.getAttribute('data-head-name') || '';
+                document.getElementById('edit_address').value = this.getAttribute('data-address') || '';
+                document.getElementById('edit_nutrition').value = this.getAttribute('data-nutrition') || 'gizi_kurang';
+
+                editGenderWrap.classList.remove('d-none');
+                editBalitaWrap.classList.remove('d-none');
+                editBumilWrap.classList.add('d-none');
+                editModal.show();
+            });
+        });
+
+        document.querySelectorAll('.btn-open-edit-bumil-modal').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                editForm.action = this.getAttribute('data-update-url');
+                editTitle.textContent = 'Edit Data Sasaran Ibu Hamil KEK';
+                document.getElementById('edit_name').value = this.getAttribute('data-name') || '';
+                document.getElementById('edit_nik').value = this.getAttribute('data-nik') || '';
+                document.getElementById('edit_birth_date').value = this.getAttribute('data-birth-date') || '';
+                document.getElementById('edit_birth_date').required = false;
+                document.getElementById('edit_head_name').value = this.getAttribute('data-head-name') || '';
+                document.getElementById('edit_address').value = this.getAttribute('data-address') || '';
+                document.getElementById('edit_lila').value = this.getAttribute('data-lila') || '';
+                document.getElementById('edit_hb').value = this.getAttribute('data-hb') || '';
+                document.getElementById('edit_hpht').value = this.getAttribute('data-hpht') || '';
+                document.getElementById('edit_hpl').value = this.getAttribute('data-hpl') || '';
+
+                editGenderWrap.classList.add('d-none');
+                editBalitaWrap.classList.add('d-none');
+                editBumilWrap.classList.remove('d-none');
+                editModal.show();
+            });
+        });
+    }
+    @endif
 });
 
 function setQuickAssignDuration(months) {
@@ -828,6 +990,145 @@ function setQuickAssignDuration(months) {
 }
 </script>
 @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram())
+<!-- Modal Keluarkan Ibu Hamil KEK -->
+<div class="modal fade" id="modalExcludeBumil" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <form id="formExcludeBumil" method="POST" action="">
+                @csrf
+                <div class="modal-header bg-danger text-white">
+                    <h6 class="modal-title fw-bold">
+                        <i class="bi bi-box-arrow-right me-2"></i>Keluarkan Ibu Hamil dari Sasaran Aktif
+                    </h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4 text-start">
+                    <div class="p-3 bg-light rounded-3 mb-3 border">
+                        <div class="d-flex align-items-center mb-1">
+                            <span class="fs-4 me-2">🤰</span>
+                            <strong id="exclude_bumil_name" class="text-dark fs-6">-</strong>
+                        </div>
+                        <div id="exclude_bumil_asn_alert" class="alert alert-info border-0 p-2 mt-2 mb-0 small d-none">
+                            <i class="bi bi-info-circle-fill me-1 text-primary"></i>
+                            <strong>Perhatian:</strong> Ibu hamil ini sedang didampingi ASN: <span id="exclude_bumil_asn_name" class="fw-bold">-</span>. Mengeluarkan sasaran ini akan otomatis membebaskan penugasan terkait.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold text-dark small">Alasan Dikeluarkan <span class="text-danger">*</span></label>
+                        <select name="reason" class="form-select form-select-sm" required>
+                            <option value="Sudah Melahirkan / Lewat HPL">Sudah Melahirkan / Lewat HPL</option>
+                            <option value="Mengalami Abortus / Keguguran">Mengalami Abortus / Keguguran</option>
+                            <option value="LiLA / Hb Sudah Normal">LiLA / Hb Sudah Normal</option>
+                            <option value="Pindah Domisili / Tidak Ditemukan">Pindah Domisili / Tidak Ditemukan</option>
+                            <option value="Data Duplikat / Tidak Valid">Data Duplikat / Tidak Valid</option>
+                            <option value="Meninggal Dunia">Meninggal Dunia</option>
+                            <option value="Lainnya">Alasan Lainnya</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label fw-bold text-dark small">Catatan Tambahan (Opsional)</label>
+                        <textarea name="notes" class="form-control form-control-sm" rows="2" placeholder="Tambahkan keterangan jika ada..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-sm btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-sm btn-danger rounded-pill px-4 fw-bold">
+                        <i class="bi bi-box-arrow-right me-1"></i> Ya, Keluarkan Sasaran
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Edit Data Sasaran (Scrollable, Khusus Admin & Super Admin) -->
+<div class="modal fade" id="modalEditSasaran" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2"></i><span id="editModalTitleText">Edit Data Sasaran</span></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="formEditSasaran" method="POST" action="">
+                @csrf
+                @method('PUT')
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">Nama Lengkap Sasaran <span class="text-danger">*</span></label>
+                            <input type="text" name="name" id="edit_name" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small">NIK (16 Digit)</label>
+                            <input type="text" name="nik" id="edit_nik" class="form-control" maxlength="20">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small">Tanggal Lahir</label>
+                            <input type="date" name="birth_date" id="edit_birth_date" class="form-control">
+                        </div>
+                        <div class="col-md-4" id="editGenderWrap">
+                            <label class="form-label fw-semibold small">Jenis Kelamin</label>
+                            <select name="gender" id="edit_gender" class="form-select">
+                                <option value="L">Laki-laki (L)</option>
+                                <option value="P">Perempuan (P)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold small">Nama Orang Tua / Suami / KK <span class="text-danger">*</span></label>
+                            <input type="text" name="head_of_family_name" id="edit_head_name" class="form-control" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small">Alamat Lengkap <span class="text-danger">*</span></label>
+                            <textarea name="address" id="edit_address" class="form-control" rows="2" required></textarea>
+                        </div>
+
+                        <div class="col-12" id="editBalitaFields">
+                            <div class="border-top pt-3">
+                                <label class="form-label fw-semibold small">Status Gizi Balita</label>
+                                <select name="nutrition_status" id="edit_nutrition" class="form-select">
+                                    <option value="gizi_kurang">Gizi Kurang</option>
+                                    <option value="stunting">Stunting</option>
+                                    <option value="gizi_buruk">Gizi Buruk</option>
+                                    <option value="normal">Normal</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-12 d-none" id="editBumilFields">
+                            <div class="row g-3 border-top pt-2">
+                                <div class="col-md-3">
+                                    <label class="form-label fw-semibold small">LiLA (cm)</label>
+                                    <input type="number" step="0.1" name="initial_lila" id="edit_lila" class="form-control">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-semibold small">Kadar Hb (g/dL)</label>
+                                    <input type="number" step="0.1" name="initial_hb" id="edit_hb" class="form-control">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-semibold small">HPHT</label>
+                                    <input type="date" name="hpht" id="edit_hpht" class="form-control">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label fw-semibold small">HPL</label>
+                                    <input type="date" name="hpl" id="edit_hpl" class="form-control">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">
+                        <i class="bi bi-save me-1"></i> Simpan Perubahan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <!-- Modal Tambah Sasaran Manual (Scrollable) -->
 <div class="modal fade" id="modalTambahSasaran" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">

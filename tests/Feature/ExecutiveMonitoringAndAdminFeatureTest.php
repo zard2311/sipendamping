@@ -8,6 +8,7 @@ use App\Models\Family;
 use App\Models\FamilyMember;
 use App\Models\Jabatan;
 use App\Models\Opd;
+use App\Models\PregnantMother;
 use App\Models\User;
 use App\Models\AsnProfile;
 use App\Models\District;
@@ -176,5 +177,135 @@ class ExecutiveMonitoringAndAdminFeatureTest extends TestCase
         $this->assertDatabaseMissing('family_members', ['id' => $member->id]);
         $this->assertDatabaseMissing('families', ['id' => $family->id]);
         $this->assertNotEmpty($log->fresh()->new_values['rolled_back_at']);
+    }
+
+    public function test_admin_can_edit_and_exclude_restore_bumil_and_balita_while_non_admin_forbidden(): void
+    {
+        $adminProgram = User::create([
+            'name' => 'Admin Program',
+            'email' => 'ap_edit@test.local',
+            'password' => Hash::make('StrongPass@2026!'),
+            'role' => 'admin_program',
+            'is_active' => true,
+        ]);
+
+        $puskesmas = User::create([
+            'name' => 'Petugas Puskesmas',
+            'email' => 'pusk_edit@test.local',
+            'password' => Hash::make('StrongPass@2026!'),
+            'role' => 'puskesmas',
+            'is_active' => true,
+        ]);
+
+        $dist = District::create(['code' => '3273', 'name' => 'Kota Bandung']);
+        $sub = SubDistrict::create(['district_id' => $dist->id, 'code' => '327301', 'name' => 'Buahbatu']);
+        $vil = Village::create(['sub_district_id' => $sub->id, 'code' => '32730101', 'name' => 'Margasari']);
+
+        $family = Family::create([
+            'family_card_number' => '3273010101010001',
+            'head_of_family_name' => 'Suami Awal',
+            'address' => 'Jl. Margasari',
+            'village_id' => $vil->id,
+            'economic_status' => 'desil_1',
+            'is_poor_family' => true,
+            'bpjs_status' => 'pbi_apbn',
+        ]);
+
+        $bumilMember = FamilyMember::create([
+            'family_id' => $family->id,
+            'nik' => '3273010101010002',
+            'name' => 'Ibu Awal',
+            'relationship_status' => 'ibu',
+            'gender' => 'P',
+            'birth_date' => '1996-05-10',
+        ]);
+        $bumil = PregnantMother::create([
+            'family_member_id' => $bumilMember->id,
+            'hpht' => now()->subWeeks(16)->toDateString(),
+            'hpl' => now()->addWeeks(24)->toDateString(),
+            'gestational_age_weeks_init' => 16,
+            'initial_lila' => 21.5,
+            'initial_hb' => 10.5,
+            'is_kek_indicator' => true,
+            'is_anemia_indicator' => true,
+            'status' => 'pregnant',
+        ]);
+
+        $childMember = FamilyMember::create([
+            'family_id' => $family->id,
+            'nik' => '3273010101010003',
+            'name' => 'Balita Awal',
+            'relationship_status' => 'anak',
+            'gender' => 'L',
+            'birth_date' => '2024-01-10',
+        ]);
+        $child = Child::create([
+            'family_member_id' => $childMember->id,
+            'birth_weight' => 3.0,
+            'birth_length' => 49.0,
+            'overall_risk_level' => 'high',
+            'status' => 'active',
+        ]);
+
+        // Non-admin tidak boleh melihat tombol aksi atau memanggil endpoint edit/exclude
+        $this->actingAs($puskesmas)->get(route('targets.index', ['tab' => 'bumil_kek']))
+            ->assertOk()
+            ->assertDontSee('btn-open-edit-bumil-modal')
+            ->assertDontSee('btn-open-exclude-bumil-modal');
+
+        $this->actingAs($puskesmas)->put(route('targets.bumil.update', $bumil->id), [
+            'name' => 'Hack',
+            'head_of_family_name' => 'Hack',
+            'address' => 'Hack',
+        ])->assertForbidden();
+
+        $this->actingAs($puskesmas)->post(route('targets.bumil.exclude', $bumil->id), [
+            'reason' => 'Pindah Domisili / Tidak Ditemukan',
+        ])->assertForbidden();
+
+        // Admin Program bisa melihat dan melakukan Edit, Keluarkan, Pulihkan
+        $this->actingAs($adminProgram)->get(route('targets.index', ['tab' => 'bumil_kek']))
+            ->assertOk()
+            ->assertSee('btn-open-edit-bumil-modal')
+            ->assertSee('btn-open-exclude-bumil-modal');
+
+        $this->actingAs($adminProgram)->put(route('targets.bumil.update', $bumil->id), [
+            'name' => 'Ibu Diperbarui',
+            'head_of_family_name' => 'Suami Diperbarui',
+            'address' => 'Jl. Margasari Baru',
+            'initial_lila' => 22.0,
+            'initial_hb' => 11.2,
+        ])->assertRedirect();
+
+        $this->assertSame('Ibu Diperbarui', $bumilMember->fresh()->name);
+        $this->assertSame('Suami Diperbarui', $family->fresh()->head_of_family_name);
+
+        $this->actingAs($adminProgram)->put(route('targets.children.update', $child->id), [
+            'name' => 'Balita Diperbarui',
+            'gender' => 'P',
+            'birth_date' => '2024-02-15',
+            'head_of_family_name' => 'Suami Diperbarui',
+            'address' => 'Jl. Margasari Baru',
+            'nutrition_status' => 'stunting',
+        ])->assertRedirect();
+
+        $this->assertSame('Balita Diperbarui', $childMember->fresh()->name);
+
+        // Exclude & Restore Bumil
+        $this->actingAs($adminProgram)->post(route('targets.bumil.exclude', $bumil->id), [
+            'reason' => 'Sudah Melahirkan / Lewat HPL',
+            'notes' => 'Lahir normal',
+        ])->assertRedirect();
+
+        $bumil->refresh();
+        $this->assertTrue($bumil->isExcluded());
+        $this->assertSame('delivered', $bumil->status);
+
+        $this->actingAs($adminProgram)->post(route('targets.bumil.restore', $bumil->id))
+            ->assertRedirect();
+
+        $bumil->refresh();
+        $this->assertFalse($bumil->isExcluded());
+        $this->assertSame('pregnant', $bumil->status);
     }
 }

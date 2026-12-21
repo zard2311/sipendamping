@@ -58,9 +58,13 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/sasaran', [TargetAndInterventionController::class, 'dataSasaranIndex'])->name('targets.index');
     Route::post('/sasaran', [TargetAndInterventionController::class, 'storeSasaran'])->name('targets.store');
     Route::post('/sasaran/upload-excel', [TargetAndInterventionController::class, 'uploadExcelSasaran'])->name('targets.upload-excel');
+    Route::put('/sasaran/balita/{id}', [TargetAndInterventionController::class, 'updateChildTarget'])->name('targets.children.update');
     Route::post('/sasaran/balita/{id}/keluarkan', [TargetAndInterventionController::class, 'excludeChildTarget'])->name('targets.children.exclude');
     Route::post('/sasaran/balita/{id}/pulihkan', [TargetAndInterventionController::class, 'restoreChildTarget'])->name('targets.children.restore');
     Route::post('/sasaran/balita/keluarkan-over-age', [TargetAndInterventionController::class, 'bulkExcludeOverAgeChildren'])->name('targets.children.bulk-exclude-over-age');
+    Route::put('/sasaran/bumil/{id}', [TargetAndInterventionController::class, 'updateBumilTarget'])->name('targets.bumil.update');
+    Route::post('/sasaran/bumil/{id}/keluarkan', [TargetAndInterventionController::class, 'excludeBumilTarget'])->name('targets.bumil.exclude');
+    Route::post('/sasaran/bumil/{id}/pulihkan', [TargetAndInterventionController::class, 'restoreBumilTarget'])->name('targets.bumil.restore');
 
     // Modul Peran ASN Pendamping (Poin 1 Rapat)
     Route::get('/peran-asn', [TargetAndInterventionController::class, 'skriningIndex'])->name('interventions.screening');
