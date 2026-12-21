@@ -393,5 +393,25 @@ class ExecutiveMonitoringAndAdminFeatureTest extends TestCase
             'is_kek_indicator' => true,
             'status' => 'pregnant',
         ]);
+
+        // Akun JPT dapat mengakses /sasaran (tab gizi_kurang maupun bumil_kek) tanpa error Collection::links
+        $jptJabatan = Jabatan::create(['code' => 'JPT', 'name' => 'JPT Pratama', 'default_quota' => 10]);
+        $jptUser = User::create([
+            'name' => 'Pejabat JPT',
+            'email' => 'jpt_sasaran@test.local',
+            'password' => Hash::make('StrongPass@2026!'),
+            'role' => 'pimpinan',
+            'is_active' => true,
+        ]);
+        AsnProfile::create([
+            'user_id' => $jptUser->id,
+            'nip' => '197001011995011001',
+            'name' => 'Pejabat JPT',
+            'opd_id' => $opd->id,
+            'jabatan_id' => $jptJabatan->id,
+            'quota_target' => 10,
+        ]);
+        $this->actingAs($jptUser)->get('/sasaran')->assertOk();
+        $this->actingAs($jptUser)->get('/sasaran?tab=bumil_kek')->assertOk();
     }
 }

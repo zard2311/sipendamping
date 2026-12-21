@@ -225,8 +225,8 @@
 <!-- ========================================== -->
 <!-- TAB 1: DAFTAR BALITA GIZI KURANG -->
 <!-- ========================================== -->
-@if($tab === 'gizi_kurang' && (Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram() || Auth::user()->isSekda() || Auth::user()->isPuskesmas()))
-    @if(($overAgeActiveCount ?? 0) > 0)
+@if($tab === 'gizi_kurang')
+    @if(($overAgeActiveCount ?? 0) > 0 && (Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram() || Auth::user()->isSekda() || Auth::user()->isPuskesmas()))
         <!-- Banner Deteksi Balita Lewat Usia 5 Tahun (>= 60 Bulan) -->
         <div class="alert alert-danger border-0 shadow-sm rounded-4 mb-4 p-3 bg-danger bg-opacity-10 border-start border-4 border-danger">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -466,9 +466,11 @@
             </table>
         </div>
 
-        <div class="mt-4">
-            {{ $children->links() }}
-        </div>
+        @if(method_exists($children, 'links'))
+            <div class="mt-4">
+                {{ $children->links() }}
+            </div>
+        @endif
     </div>
 
 <!-- ========================================== -->
@@ -646,9 +648,11 @@
             </table>
         </div>
 
-        <div class="mt-4">
-            {{ $pregnantMothers->links() }}
-        </div>
+        @if(method_exists($pregnantMothers, 'links'))
+            <div class="mt-4">
+                {{ $pregnantMothers->links() }}
+            </div>
+        @endif
     </div>
 @endif
 
