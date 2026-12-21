@@ -2,6 +2,25 @@
 
 @section('title', 'Data Keluarga & Sasaran Pendampingan - SIPENDAMPING')
 
+@push('styles')
+<style>
+    .nav-link-bumil.active {
+        background: linear-gradient(135deg, #d63384 0%, #ad1457 100%) !important;
+        color: #ffffff !important;
+        box-shadow: 0 4px 12px rgba(214, 51, 132, 0.35);
+    }
+    .nav-link-bumil:not(.active):hover {
+        background-color: #fdf2f8 !important;
+        color: #be185d !important;
+    }
+    .table-bumil-pink thead th {
+        background-color: #fce7f3 !important;
+        color: #9d174d !important;
+        border-color: #fbcfe8 !important;
+    }
+</style>
+@endpush
+
 @section('content')
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
@@ -72,7 +91,7 @@
             </a>
         </li>
         <li class="nav-item">
-            <a class="nav-link rounded-pill px-4 py-2 fw-semibold {{ $tab === 'bumil_kek' ? 'active' : '' }}" href="{{ route('targets.index', ['tab' => 'bumil_kek']) }}">
+            <a class="nav-link nav-link-bumil rounded-pill px-4 py-2 fw-semibold {{ $tab === 'bumil_kek' ? 'active' : '' }}" href="{{ route('targets.index', ['tab' => 'bumil_kek']) }}">
                 🤰 Ibu Hamil KEK <span class="badge bg-light text-dark ms-1">{{ number_format($totalBumilKek) }}</span>
             </a>
         </li>
@@ -257,8 +276,8 @@
 
     <div class="card card-custom p-4 shadow-sm border-0">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0" style="table-layout: auto; width: 100%;">
-                <thead class="table-light small">
+            <table class="table table-hover align-middle mb-0 table-bumil-pink" style="table-layout: auto; width: 100%;">
+                <thead class="small">
                     <tr>
                         <th>Nama Balita &amp; Ortu</th>
                         <th>Jenis &amp; Usia</th>
@@ -458,8 +477,8 @@
 @else
     <div class="card card-custom p-4 shadow-sm border-0">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0" style="table-layout: auto; width: 100%;">
-                <thead class="table-light small">
+            <table class="table table-hover align-middle mb-0 table-bumil-pink" style="table-layout: auto; width: 100%;">
+                <thead class="small">
                     <tr>
                         <th>Nama Ibu Hamil &amp; Suami</th>
                         <th>Kondisi Klinis</th>
