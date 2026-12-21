@@ -291,6 +291,12 @@ class ExecutiveMonitoringAndAdminFeatureTest extends TestCase
 
         $this->assertSame('Balita Diperbarui', $childMember->fresh()->name);
 
+        // Exclude Balita dengan alasan panjang (> 50 karakter) tidak boleh error truncation
+        $this->actingAs($adminProgram)->post(route('targets.children.exclude', $child->id), [
+            'reason' => 'Telah melewati batas usia balita 5 tahun (≥ 60 bulan)',
+        ])->assertRedirect();
+        $this->assertSame('over_5_years', $child->fresh()->status);
+
         // Exclude & Restore Bumil
         $this->actingAs($adminProgram)->post(route('targets.bumil.exclude', $bumil->id), [
             'reason' => 'Sudah Melahirkan / Lewat HPL',
@@ -307,5 +313,64 @@ class ExecutiveMonitoringAndAdminFeatureTest extends TestCase
         $bumil->refresh();
         $this->assertFalse($bumil->isExcluded());
         $this->assertSame('pregnant', $bumil->status);
+    }
+
+    public function test_admin_can_auto_search_asn_and_assign_on_manual_sasaran_create(): void
+    {
+        $admin = User::create([
+            'name' => 'Super Admin',
+            'email' => 'sa_asn_search@test.local',
+            'password' => Hash::make('StrongPass@2026!'),
+            'role' => 'super_admin',
+            'is_active' => true,
+        ]);
+
+        $opd = Opd::create(['code' => 'DINKES', 'name' => 'Dinas Kesehatan']);
+        $jabatan = Jabatan::create(['code' => 'JF_MUDA', 'name' => 'JF Ahli Muda', 'default_quota' => 1]);
+
+        $asnUser = User::create([
+            'name' => 'Rina Kartika',
+            'email' => 'rina@test.local',
+            'password' => Hash::make('StrongPass@2026!'),
+            'role' => 'asn_pendamping',
+            'is_active' => true,
+        ]);
+        $asnProfile = AsnProfile::create([
+            'user_id' => $asnUser->id,
+            'nip' => '198805122015012001',
+            'name' => 'Rina Kartika',
+            'opd_id' => $opd->id,
+            'jabatan_id' => $jabatan->id,
+            'quota_target' => 1,
+        ]);
+
+        $this->actingAs($admin)
+            ->getJson(route('targets.asn.search', ['q' => '198805']))
+            ->assertOk()
+            ->assertJsonFragment([
+                'id' => $asnProfile->id,
+                'name' => 'Rina Kartika',
+                'nip' => '198805122015012001',
+            ]);
+
+        $dist = District::create(['code' => '3273', 'name' => 'Kota Bandung']);
+        $sub = SubDistrict::create(['district_id' => $dist->id, 'code' => '327301', 'name' => 'Coblong']);
+        Village::create(['sub_district_id' => $sub->id, 'code' => '32730101', 'name' => 'Dago']);
+
+        $this->actingAs($admin)->post(route('targets.store'), [
+            'target_type' => 'balita',
+            'name' => 'Balita Dengan ASN',
+            'birth_date' => '2024-05-01',
+            'gender' => 'L',
+            'head_of_family_name' => 'Bapak Rina',
+            'district_id' => $dist->id,
+            'address' => 'Jl. Dago No. 10',
+            'asn_profile_id' => $asnProfile->id,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('assignments', [
+            'asn_profile_id' => $asnProfile->id,
+            'status' => 'active',
+        ]);
     }
 }

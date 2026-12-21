@@ -1065,15 +1065,14 @@ function setQuickAssignDuration(months) {
 <!-- Modal Edit Data Sasaran (Scrollable, Khusus Admin & Super Admin) -->
 <div class="modal fade" id="modalEditSasaran" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+        <form id="formEditSasaran" method="POST" action="" class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            @csrf
+            @method('PUT')
             <div class="modal-header bg-primary text-white">
                 <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2"></i><span id="editModalTitleText">Edit Data Sasaran</span></h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form id="formEditSasaran" method="POST" action="">
-                @csrf
-                @method('PUT')
-                <div class="modal-body p-4">
+            <div class="modal-body p-4">
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label fw-semibold small">Nama Lengkap Sasaran <span class="text-danger">*</span></label>
@@ -1137,28 +1136,26 @@ function setQuickAssignDuration(months) {
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light">
-                    <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">
-                        <i class="bi bi-save me-1"></i> Simpan Perubahan
-                    </button>
-                </div>
-            </form>
-        </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold">
+                    <i class="bi bi-save me-1"></i> Simpan Perubahan
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
 <!-- Modal Tambah Sasaran Manual (Scrollable) -->
 <div class="modal fade" id="modalTambahSasaran" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+        <form method="POST" action="{{ route('targets.store') }}" class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            @csrf
             <div class="modal-header bg-primary text-white">
                 <h5 class="modal-title fw-bold"><i class="bi bi-person-plus-fill me-2"></i>Tambah Sasaran Manual (Balita / Ibu Hamil KEK)</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form method="POST" action="{{ route('targets.store') }}">
-                @csrf
-                <div class="modal-body p-4">
+            <div class="modal-body p-4 pb-5">
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label fw-semibold small">Jenis Sasaran <span class="text-danger">*</span></label>
@@ -1244,6 +1241,37 @@ function setQuickAssignDuration(months) {
                                 </div>
                             </div>
                         </div>
+
+                        <!-- Pilih ASN Pendamping (Auto-Search Nama / NIP) -->
+                        <div class="col-12">
+                            <div class="border-top pt-3 mt-1">
+                                <label for="manualAsnSearch" class="form-label fw-semibold small">
+                                    <i class="bi bi-person-badge-fill text-success me-1"></i>Pilih ASN Pendamping (Opsional — Auto Search Nama / NIP)
+                                </label>
+                                <div class="position-relative">
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
+                                        <input type="text" id="manualAsnSearch" class="form-control" placeholder="Ketik minimal 2 huruf Nama ASN atau NIP..." autocomplete="off">
+                                        <button type="button" id="manualAsnClearBtn" class="btn btn-outline-secondary d-none" title="Hapus Pilihan ASN">
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
+                                    </div>
+                                    <div id="manualAsnDropdown" class="list-group position-absolute w-100 shadow-sm d-none" style="z-index: 1060; max-height: 220px; overflow-y: auto;"></div>
+                                </div>
+                                <input type="hidden" name="asn_profile_id" id="manualAsnProfileId">
+
+                                <div class="row g-2 mt-2">
+                                    <div class="col-md-6">
+                                        <label class="form-label small text-muted mb-1">Nama ASN Terpilih</label>
+                                        <input type="text" id="manualAsnName" class="form-control form-control-sm bg-light" readonly placeholder="Otomatis terisi saat ASN dipilih">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small text-muted mb-1">NIP ASN Terpilih</label>
+                                        <input type="text" id="manualAsnNip" class="form-control form-control-sm bg-light" readonly placeholder="Otomatis terisi saat ASN dipilih">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer bg-light">
@@ -1252,8 +1280,7 @@ function setQuickAssignDuration(months) {
                         <i class="bi bi-save me-1"></i> Simpan Sasaran
                     </button>
                 </div>
-            </form>
-        </div>
+        </form>
     </div>
 </div>
 <script>
@@ -1268,6 +1295,80 @@ document.addEventListener('DOMContentLoaded', function () {
             balitaWrap.classList.toggle('d-none', isBumil);
             bumilWrap.classList.toggle('d-none', !isBumil);
             genderWrap.classList.toggle('d-none', isBumil);
+        });
+    }
+
+    // Auto-search ASN Pendamping
+    const asnSearchInput = document.getElementById('manualAsnSearch');
+    const asnDropdown = document.getElementById('manualAsnDropdown');
+    const asnIdInput = document.getElementById('manualAsnProfileId');
+    const asnNameInput = document.getElementById('manualAsnName');
+    const asnNipInput = document.getElementById('manualAsnNip');
+    const asnClearBtn = document.getElementById('manualAsnClearBtn');
+    let asnDebounceTimer = null;
+
+    if (asnSearchInput && asnDropdown) {
+        asnSearchInput.addEventListener('input', function () {
+            const q = this.value.trim();
+            clearTimeout(asnDebounceTimer);
+
+            if (q.length < 2) {
+                asnDropdown.classList.add('d-none');
+                asnDropdown.innerHTML = '';
+                return;
+            }
+
+            asnDebounceTimer = setTimeout(function () {
+                fetch(`{{ route('targets.asn.search') }}?q=${encodeURIComponent(q)}`)
+                    .then(res => res.json())
+                    .then(items => {
+                        asnDropdown.innerHTML = '';
+                        if (!items || items.length === 0) {
+                            asnDropdown.innerHTML = '<div class="list-group-item small text-muted">ASN tidak ditemukan.</div>';
+                        } else {
+                            items.forEach(item => {
+                                const btn = document.createElement('button');
+                                btn.type = 'button';
+                                btn.className = 'list-group-item list-group-item-action py-2 text-start';
+                                btn.innerHTML = `
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <strong class="small text-dark">${item.name}</strong>
+                                        <span class="badge bg-success bg-opacity-10 text-success" style="font-size: 0.7rem;">Kuota: ${item.active_count}/${item.quota_total}</span>
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.75rem;">NIP: ${item.nip} &bull; ${item.opd}</div>
+                                `;
+                                btn.addEventListener('click', function () {
+                                    asnIdInput.value = item.id;
+                                    asnNameInput.value = item.name;
+                                    asnNipInput.value = item.nip;
+                                    asnSearchInput.value = `${item.name} (${item.nip})`;
+                                    asnClearBtn.classList.remove('d-none');
+                                    asnDropdown.classList.add('d-none');
+                                });
+                                asnDropdown.appendChild(btn);
+                            });
+                        }
+                        asnDropdown.classList.remove('d-none');
+                    })
+                    .catch(() => {
+                        asnDropdown.classList.add('d-none');
+                    });
+            }, 250);
+        });
+
+        asnClearBtn.addEventListener('click', function () {
+            asnIdInput.value = '';
+            asnNameInput.value = '';
+            asnNipInput.value = '';
+            asnSearchInput.value = '';
+            asnClearBtn.classList.add('d-none');
+            asnDropdown.classList.add('d-none');
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!asnSearchInput.contains(e.target) && !asnDropdown.contains(e.target)) {
+                asnDropdown.classList.add('d-none');
+            }
         });
     }
 });

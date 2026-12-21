@@ -234,6 +234,43 @@ class TargetAndInterventionController extends Controller
     }
 
     /**
+     * API Auto-Search ASN Pendamping (Nama / NIP) untuk Modal Tambah Sasaran Manual
+     */
+    public function searchAsn(Request $request)
+    {
+        $this->authorizeAdminAction();
+
+        $q = trim((string) $request->query('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json([]);
+        }
+
+        $results = AsnProfile::with(['opd', 'jabatan'])
+            ->withCount('activeAssignments')
+            ->where(function ($query) use ($q) {
+                $query->where('name', 'like', "%{$q}%")
+                      ->orWhere('nip', 'like', "%{$q}%");
+            })
+            ->orderBy('name', 'asc')
+            ->limit(15)
+            ->get()
+            ->map(function ($asn) {
+                $rules = $asn->getQuotaRules();
+                return [
+                    'id' => $asn->id,
+                    'name' => $asn->name,
+                    'nip' => $asn->nip,
+                    'opd' => $asn->opd?->name ?? '-',
+                    'jabatan' => $asn->jabatan?->name ?? 'ASN',
+                    'active_count' => $asn->active_assignments_count,
+                    'quota_total' => $rules['total'] ?? (int) ($asn->quota_target ?? 1),
+                ];
+            });
+
+        return response()->json($results);
+    }
+
+    /**
      * Input Manual Tambah Sasaran (Balita / Ibu Hamil KEK) — Khusus Admin & Super Admin
      */
     public function storeSasaran(Request $request)
@@ -261,6 +298,7 @@ class TargetAndInterventionController extends Controller
             'gestational_age_weeks' => 'nullable|integer|min:1|max:45',
             'lila' => 'nullable|numeric|min:10|max:50',
             'hb' => 'nullable|numeric|min:3|max:20',
+            'asn_profile_id' => 'nullable|exists:asn_profiles,id',
         ]);
 
         DB::beginTransaction();
@@ -332,13 +370,14 @@ class TargetAndInterventionController extends Controller
                     'status_bb_tb' => $nutritionStatus === 'gizi_buruk' ? 'gizi_buruk' : ($nutritionStatus === 'gizi_kurang' ? 'gizi_kurang' : 'gizi_baik'),
                     'recorded_by' => $user->id,
                 ]);
+                $bumil = null;
             } else {
                 $weeks = (int) ($validated['gestational_age_weeks'] ?? 16);
                 $hpht = now()->subWeeks($weeks)->toDateString();
                 $hpl = Carbon::parse($hpht)->addDays(280)->toDateString();
                 $lila = (float) ($validated['lila'] ?? 21.5);
                 $hb = (float) ($validated['hb'] ?? 10.5);
-                PregnantMother::create([
+                $bumil = PregnantMother::create([
                     'family_member_id' => $member->id,
                     'hpht' => $hpht,
                     'hpl' => $hpl,
@@ -349,6 +388,31 @@ class TargetAndInterventionController extends Controller
                     'is_anemia_indicator' => $hb < 11.0,
                     'status' => 'pregnant',
                 ]);
+                $child = null;
+            }
+
+            if (!empty($validated['asn_profile_id'])) {
+                $asnProfile = AsnProfile::find($validated['asn_profile_id']);
+                if ($asnProfile) {
+                    $startDate = now()->toDateString();
+                    $endDate = now()->addDays($isBalita ? 56 : 90)->toDateString();
+                    $assignment = Assignment::create([
+                        'asn_profile_id' => $asnProfile->id,
+                        'family_id' => $family->id,
+                        'start_date' => $startDate,
+                        'end_date' => $endDate,
+                        'status' => 'active',
+                        'assigned_by' => $user->id,
+                        'notes' => "Dialokasikan langsung saat tambah sasaran manual oleh {$user->name}",
+                    ]);
+
+                    AssignmentItem::create([
+                        'assignment_id' => $assignment->id,
+                        'target_type' => $isBalita ? 'child' : 'pregnant_mother',
+                        'child_id' => $child?->id,
+                        'pregnant_mother_id' => $bumil?->id,
+                    ]);
+                }
             }
 
             AuditLog::create([
@@ -427,7 +491,7 @@ class TargetAndInterventionController extends Controller
 
         $child->update([
             'status' => $newStatus,
-            'exclusion_reason' => $request->reason,
+            'exclusion_reason' => mb_substr($request->reason, 0, 100),
             'exclusion_notes' => $request->notes,
             'excluded_at' => now(),
             'excluded_by' => Auth::id(),
@@ -453,7 +517,7 @@ class TargetAndInterventionController extends Controller
             if (!$hasOtherActiveChild && !$hasPregnantMother) {
                 $family->update([
                     'validation_status' => 'invalid',
-                    'validation_reason' => 'Semua sasaran balita telah dikeluarkan: ' . $request->reason,
+                    'validation_reason' => mb_substr('Dikeluarkan: ' . $request->reason, 0, 50),
                 ]);
             }
         }

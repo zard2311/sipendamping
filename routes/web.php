@@ -53,6 +53,7 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/profil/password', [\App\Http\Controllers\ProfileController::class, 'updatePassword'])->name('profile.password.update');
     Route::get('/api/wilayah/kecamatan/{districtId}', [\App\Http\Controllers\ProfileController::class, 'getSubDistricts'])->name('api.wilayah.kecamatan');
     Route::get('/api/wilayah/desa/{subDistrictId}', [\App\Http\Controllers\ProfileController::class, 'getVillages'])->name('api.wilayah.desa');
+    Route::get('/api/asn/search', [TargetAndInterventionController::class, 'searchAsn'])->name('targets.asn.search');
 
     // Modul Data Sasaran (Ibu Hamil & Balita)
     Route::get('/sasaran', [TargetAndInterventionController::class, 'dataSasaranIndex'])->name('targets.index');
