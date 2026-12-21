@@ -285,7 +285,7 @@ class TargetAndInterventionController extends Controller
             'name' => 'required|string|max:255',
             'nik' => 'nullable|string|max:20',
             'gender' => 'nullable|in:L,P',
-            'birth_date' => 'required|date',
+            'birth_date' => 'nullable|date',
             'head_of_family_name' => 'required|string|max:255',
             'kk_number' => 'nullable|string|max:20',
             'district_id' => 'required|exists:districts,id',
@@ -298,6 +298,8 @@ class TargetAndInterventionController extends Controller
             'gestational_age_weeks' => 'nullable|integer|min:1|max:45',
             'lila' => 'nullable|numeric|min:10|max:50',
             'hb' => 'nullable|numeric|min:3|max:20',
+            'hpht' => 'nullable|date',
+            'hpl' => 'nullable|date',
             'asn_profile_id' => 'nullable|exists:asn_profiles,id',
         ]);
 
@@ -333,13 +335,17 @@ class TargetAndInterventionController extends Controller
             }
 
             $isBalita = $validated['target_type'] === 'balita';
+            $birthDate = !empty($validated['birth_date'])
+                ? $validated['birth_date']
+                : ($isBalita ? now()->subYears(2)->toDateString() : '1995-01-01');
+
             $member = FamilyMember::create([
                 'family_id' => $family->id,
                 'nik' => $nik,
                 'name' => $validated['name'],
                 'relationship_status' => $isBalita ? 'anak' : 'ibu',
                 'gender' => $isBalita ? ($validated['gender'] ?? 'L') : 'P',
-                'birth_date' => $validated['birth_date'],
+                'birth_date' => $birthDate,
             ]);
 
             if ($isBalita) {
@@ -357,7 +363,7 @@ class TargetAndInterventionController extends Controller
                     'status' => 'active',
                 ]);
 
-                $ageMonths = max(0, (int) Carbon::parse($validated['birth_date'])->diffInMonths(now()));
+                $ageMonths = max(0, (int) Carbon::parse($birthDate)->diffInMonths(now()));
                 ChildMeasurement::create([
                     'child_id' => $child->id,
                     'measurement_date' => now()->toDateString(),
@@ -373,8 +379,8 @@ class TargetAndInterventionController extends Controller
                 $bumil = null;
             } else {
                 $weeks = (int) ($validated['gestational_age_weeks'] ?? 16);
-                $hpht = now()->subWeeks($weeks)->toDateString();
-                $hpl = Carbon::parse($hpht)->addDays(280)->toDateString();
+                $hpht = !empty($validated['hpht']) ? $validated['hpht'] : now()->subWeeks($weeks)->toDateString();
+                $hpl = !empty($validated['hpl']) ? $validated['hpl'] : Carbon::parse($hpht)->addDays(280)->toDateString();
                 $lila = (float) ($validated['lila'] ?? 21.5);
                 $hb = (float) ($validated['hb'] ?? 10.5);
                 $bumil = PregnantMother::create([

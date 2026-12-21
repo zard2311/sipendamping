@@ -372,5 +372,26 @@ class ExecutiveMonitoringAndAdminFeatureTest extends TestCase
             'asn_profile_id' => $asnProfile->id,
             'status' => 'active',
         ]);
+
+        // Tambah Sasaran Manual untuk Ibu Hamil KEK (tanpa birth_date)
+        $this->actingAs($admin)->post(route('targets.store'), [
+            'target_type' => 'bumil_kek',
+            'name' => 'Ibu Hamil Manual',
+            'head_of_family_name' => 'Suami Manual',
+            'district_id' => $dist->id,
+            'address' => 'Jl. Dago No. 20',
+            'gestational_age_weeks' => 20,
+            'lila' => 21.0,
+            'hb' => 10.2,
+        ])->assertRedirect(route('targets.index', ['tab' => 'bumil_kek']));
+
+        $this->assertDatabaseHas('family_members', [
+            'name' => 'Ibu Hamil Manual',
+            'relationship_status' => 'ibu',
+        ]);
+        $this->assertDatabaseHas('pregnant_mothers', [
+            'is_kek_indicator' => true,
+            'status' => 'pregnant',
+        ]);
     }
 }

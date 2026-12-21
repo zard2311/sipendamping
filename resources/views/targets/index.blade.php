@@ -1160,8 +1160,8 @@ function setQuickAssignDuration(months) {
                         <div class="col-md-6">
                             <label class="form-label fw-semibold small">Jenis Sasaran <span class="text-danger">*</span></label>
                             <select name="target_type" id="manualTargetType" class="form-select" required>
-                                <option value="balita">Balita Gizi Kurang / Stunting</option>
-                                <option value="bumil_kek">Ibu Hamil KEK / Anemia</option>
+                                <option value="balita" {{ ($tab ?? 'gizi_kurang') !== 'bumil_kek' ? 'selected' : '' }}>Balita Gizi Kurang / Stunting</option>
+                                <option value="bumil_kek" {{ ($tab ?? 'gizi_kurang') === 'bumil_kek' ? 'selected' : '' }}>Ibu Hamil KEK / Anemia</option>
                             </select>
                         </div>
                         <div class="col-md-6">
@@ -1173,8 +1173,8 @@ function setQuickAssignDuration(months) {
                             <input type="text" name="nik" class="form-control" maxlength="20" placeholder="Opsional (otomatis jika kosong)">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label fw-semibold small">Tanggal Lahir <span class="text-danger">*</span></label>
-                            <input type="date" name="birth_date" class="form-control" required>
+                            <label class="form-label fw-semibold small">Tanggal Lahir <span class="text-danger" id="manualBirthRequiredStar">*</span></label>
+                            <input type="date" name="birth_date" id="manualBirthDate" class="form-control" required>
                         </div>
                         <div class="col-md-4" id="manualGenderWrap">
                             <label class="form-label fw-semibold small">Jenis Kelamin</label>
@@ -1229,15 +1229,23 @@ function setQuickAssignDuration(months) {
                             <div class="row g-3 border-top pt-2 mt-1">
                                 <div class="col-md-4">
                                     <label class="form-label fw-semibold small">Usia Kehamilan (Minggu)</label>
-                                    <input type="number" name="gestational_age_weeks" class="form-control" value="16">
+                                    <input type="number" name="gestational_age_weeks" class="form-control" value="16" min="1" max="45">
                                 </div>
                                 <div class="col-md-4">
-                                    <label class="form-label fw-semibold small">LiLA (cm)</label>
+                                    <label class="form-label fw-semibold small">LiLA (cm) <small class="text-muted">(KEK &lt; 23.5)</small></label>
                                     <input type="number" step="0.1" name="lila" class="form-control" value="21.5">
                                 </div>
                                 <div class="col-md-4">
-                                    <label class="form-label fw-semibold small">Kadar Hb (g/dL)</label>
+                                    <label class="form-label fw-semibold small">Kadar Hb (g/dL) <small class="text-muted">(Anemia &lt; 11)</small></label>
                                     <input type="number" step="0.1" name="hb" class="form-control" value="10.5">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">HPHT (Opsional)</label>
+                                    <input type="date" name="hpht" class="form-control">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold small">HPL (Opsional)</label>
+                                    <input type="date" name="hpl" class="form-control">
                                 </div>
                             </div>
                         </div>
@@ -1289,13 +1297,26 @@ document.addEventListener('DOMContentLoaded', function () {
     const balitaWrap = document.getElementById('manualBalitaFields');
     const bumilWrap = document.getElementById('manualBumilFields');
     const genderWrap = document.getElementById('manualGenderWrap');
+    const birthInput = document.getElementById('manualBirthDate');
+    const birthStar = document.getElementById('manualBirthRequiredStar');
+    const tambahModalEl = document.getElementById('modalTambahSasaran');
+
+    function syncManualTargetFields() {
+        if (!typeSel) return;
+        const isBumil = typeSel.value === 'bumil_kek';
+        balitaWrap.classList.toggle('d-none', isBumil);
+        bumilWrap.classList.toggle('d-none', !isBumil);
+        genderWrap.classList.toggle('d-none', isBumil);
+        if (birthInput) birthInput.required = !isBumil;
+        if (birthStar) birthStar.classList.toggle('d-none', isBumil);
+    }
+
     if (typeSel) {
-        typeSel.addEventListener('change', function () {
-            const isBumil = this.value === 'bumil_kek';
-            balitaWrap.classList.toggle('d-none', isBumil);
-            bumilWrap.classList.toggle('d-none', !isBumil);
-            genderWrap.classList.toggle('d-none', isBumil);
-        });
+        typeSel.addEventListener('change', syncManualTargetFields);
+        syncManualTargetFields();
+    }
+    if (tambahModalEl) {
+        tambahModalEl.addEventListener('show.bs.modal', syncManualTargetFields);
     }
 
     // Auto-search ASN Pendamping
