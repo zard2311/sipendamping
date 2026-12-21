@@ -276,8 +276,8 @@
 
     <div class="card card-custom p-4 shadow-sm border-0">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 table-bumil-pink" style="table-layout: auto; width: 100%;">
-                <thead class="small">
+            <table class="table table-hover align-middle mb-0" style="table-layout: auto; width: 100%;">
+                <thead class="table-light small">
                     <tr>
                         <th>Nama Balita &amp; Ortu</th>
                         <th>Jenis &amp; Usia</th>
