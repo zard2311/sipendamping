@@ -340,6 +340,11 @@
                                             <td><span class="badge bg-secondary">Opsional</span></td>
                                             <td>Pilihan: <code>desil_1</code>, <code>desil_2</code>, <code>desil_3</code>, <code>desil_4</code>, <code>non_desil</code>.</td>
                                         </tr>
+                                        <tr>
+                                            <td class="fw-bold">bpjs_status</td>
+                                            <td><span class="badge bg-secondary">Opsional</span></td>
+                                            <td>Pilihan: <code>pbi_apbn</code>, <code>pbi_apbd</code>, <code>mandiri</code>, <code>non_bpjs</code>.</td>
+                                        </tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -509,6 +514,16 @@
                                             <td class="fw-bold">status_ekonomi</td>
                                             <td><span class="badge bg-secondary">Opsional</span></td>
                                             <td>Pilihan: <code>desil_1</code>, <code>desil_2</code>, <code>desil_3</code>, <code>desil_4</code>, <code>non_desil</code>.</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-bold">bpjs_status</td>
+                                            <td><span class="badge bg-secondary">Opsional</span></td>
+                                            <td>Pilihan: <code>pbi_apbn</code>, <code>pbi_apbd</code>, <code>mandiri</code>, <code>non_bpjs</code>.</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-bold">hpht &amp; hpl</td>
+                                            <td><span class="badge bg-secondary">Opsional</span></td>
+                                            <td>Format <code>YYYY-MM-DD</code> (otomatis dihitung dari usia kehamilan jika dikosongkan).</td>
                                         </tr>
                                     </tbody>
                                 </table>
