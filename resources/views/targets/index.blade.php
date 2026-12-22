@@ -443,7 +443,12 @@
                                             data-district-id="{{ $district->id ?? '' }}"
                                             data-sub-district-id="{{ $subDistrict->id ?? '' }}"
                                             data-village-id="{{ $village->id ?? '' }}"
-                                            data-address="{{ $family->address ?? '' }}"
+                                            data-address="{{ $family && $family->clean_address !== '-' ? $family->clean_address : ($family->address ?? '') }}"
+                                            data-posyandu="{{ $family && $family->posyandu_name !== '-' ? $family->posyandu_name : '' }}"
+                                            data-puskesmas="{{ $family && $family->puskesmas_name !== '-' ? $family->puskesmas_name : '' }}"
+                                            data-asn-id="{{ $assignedAsn->id ?? '' }}"
+                                            data-asn-name="{{ $assignedAsn->user->name ?? '' }}"
+                                            data-asn-nip="{{ $assignedAsn->nip ?? '' }}"
                                             data-economic="{{ $family->economic_status ?? 'desil_1' }}"
                                             data-bpjs="{{ $family->bpjs_status ?? 'pbi_apbn' }}"
                                             data-weight="{{ $child->latestMeasurement->weight ?? '' }}"
@@ -633,7 +638,12 @@
                                             data-district-id="{{ $district->id ?? '' }}"
                                             data-sub-district-id="{{ $subDistrict->id ?? '' }}"
                                             data-village-id="{{ $village->id ?? '' }}"
-                                            data-address="{{ $family->address ?? '' }}"
+                                            data-address="{{ $family && $family->clean_address !== '-' ? $family->clean_address : ($family->address ?? '') }}"
+                                            data-posyandu="{{ $family && $family->posyandu_name !== '-' ? $family->posyandu_name : '' }}"
+                                            data-puskesmas="{{ $family && $family->puskesmas_name !== '-' ? $family->puskesmas_name : '' }}"
+                                            data-asn-id="{{ $assignedAsn->id ?? '' }}"
+                                            data-asn-name="{{ $assignedAsn->user->name ?? '' }}"
+                                            data-asn-nip="{{ $assignedAsn->nip ?? '' }}"
                                             data-economic="{{ $family->economic_status ?? 'desil_1' }}"
                                             data-bpjs="{{ $family->bpjs_status ?? 'pbi_apbn' }}"
                                             data-weeks="{{ $bumil->gestational_age_weeks_init ?? '' }}"
@@ -995,11 +1005,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('edit_kk').value = this.getAttribute('data-kk') || '';
                 document.getElementById('edit_phone').value = this.getAttribute('data-phone') || '';
                 document.getElementById('edit_address').value = this.getAttribute('data-address') || '';
+                document.getElementById('edit_posyandu').value = this.getAttribute('data-posyandu') || '';
+                document.getElementById('edit_puskesmas').value = this.getAttribute('data-puskesmas') || '';
                 document.getElementById('edit_economic').value = this.getAttribute('data-economic') || 'desil_1';
                 document.getElementById('edit_bpjs').value = this.getAttribute('data-bpjs') || 'pbi_apbn';
                 document.getElementById('edit_weight').value = this.getAttribute('data-weight') || '';
                 document.getElementById('edit_height').value = this.getAttribute('data-height') || '';
                 document.getElementById('edit_nutrition').value = this.getAttribute('data-nutrition') || 'gizi_kurang';
+                setAsnSelection('edit', this.getAttribute('data-asn-id') || '', this.getAttribute('data-asn-name') || '', this.getAttribute('data-asn-nip') || '');
 
                 loadModalWilayah(
                     'edit_district_id', 'edit_sub_district_id', 'edit_village_id',
@@ -1027,6 +1040,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('edit_kk').value = this.getAttribute('data-kk') || '';
                 document.getElementById('edit_phone').value = this.getAttribute('data-phone') || '';
                 document.getElementById('edit_address').value = this.getAttribute('data-address') || '';
+                document.getElementById('edit_posyandu').value = this.getAttribute('data-posyandu') || '';
+                document.getElementById('edit_puskesmas').value = this.getAttribute('data-puskesmas') || '';
                 document.getElementById('edit_economic').value = this.getAttribute('data-economic') || 'desil_1';
                 document.getElementById('edit_bpjs').value = this.getAttribute('data-bpjs') || 'pbi_apbn';
                 document.getElementById('edit_weeks').value = this.getAttribute('data-weeks') || '';
@@ -1034,6 +1049,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.getElementById('edit_hb').value = this.getAttribute('data-hb') || '';
                 document.getElementById('edit_hpht').value = this.getAttribute('data-hpht') || '';
                 document.getElementById('edit_hpl').value = this.getAttribute('data-hpl') || '';
+                setAsnSelection('edit', this.getAttribute('data-asn-id') || '', this.getAttribute('data-asn-name') || '', this.getAttribute('data-asn-nip') || '');
 
                 loadModalWilayah(
                     'edit_district_id', 'edit_sub_district_id', 'edit_village_id',
@@ -1304,9 +1320,17 @@ function setQuickAssignDuration(months) {
                                     <option value="">-- Pilih Desa / Kelurahan --</option>
                                 </select>
                             </div>
-                            <div class="col-12">
-                                <label class="form-label fw-semibold small">Alamat Lengkap (Jalan, RT/RW, Posyandu, Puskesmas) <span class="text-danger">*</span></label>
-                                <textarea name="address" id="edit_address" class="form-control" rows="2" required></textarea>
+                            <div class="col-md-6">
+                                <label class="form-label fw-semibold small">Alamat Lengkap (Jalan, RT/RW) <span class="text-danger">*</span></label>
+                                <input type="text" name="address" id="edit_address" class="form-control" required placeholder="Contoh: Jl. Merdeka RT 01/RW 02">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold small">Nama Posyandu</label>
+                                <input type="text" name="posyandu" id="edit_posyandu" class="form-control" placeholder="Posyandu Melati">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label fw-semibold small">Nama Puskesmas</label>
+                                <input type="text" name="puskesmas" id="edit_puskesmas" class="form-control" placeholder="Puskesmas ...">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold small">Status Ekonomi (Desil)</label>
@@ -1332,7 +1356,7 @@ function setQuickAssignDuration(months) {
                 </div>
 
                 <!-- Section 3: Data Klinis & Pengukuran -->
-                <div class="card border-0 shadow-sm rounded-3">
+                <div class="card border-0 shadow-sm rounded-3 mb-3">
                     <div class="card-body p-3 p-md-4">
                         <div class="d-flex align-items-center mb-3 pb-2 border-bottom">
                             <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-2 py-1 me-2 fw-bold">3</span>
@@ -1383,6 +1407,41 @@ function setQuickAssignDuration(months) {
                                     <label class="form-label fw-semibold small">HPL</label>
                                     <input type="date" name="hpl" id="edit_hpl" class="form-control">
                                 </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 4: Alokasi ASN Pendamping (Opsional) -->
+                <div class="card border-0 shadow-sm rounded-3">
+                    <div class="card-body p-3 p-md-4">
+                        <div class="d-flex align-items-center mb-3 pb-2 border-bottom">
+                            <span class="badge bg-warning bg-opacity-10 text-warning rounded-pill px-2 py-1 me-2 fw-bold">4</span>
+                            <h6 class="fw-bold mb-0 text-dark">Alokasi ASN Pendamping (Opsional)</h6>
+                        </div>
+                        <label for="editAsnSearch" class="form-label fw-semibold small">
+                            <i class="bi bi-person-badge-fill text-success me-1"></i>Cari / Ubah ASN Pendamping (Auto Search Nama / NIP)
+                        </label>
+                        <div class="position-relative">
+                            <div class="input-group">
+                                <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
+                                <input type="text" id="editAsnSearch" class="form-control" placeholder="Ketik minimal 2 huruf Nama ASN atau NIP..." autocomplete="off">
+                                <button type="button" id="editAsnClearBtn" class="btn btn-outline-secondary d-none" title="Hapus Pilihan ASN">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                            <div id="editAsnDropdown" class="list-group position-absolute w-100 shadow-sm d-none" style="z-index: 1060; max-height: 220px; overflow-y: auto;"></div>
+                        </div>
+                        <input type="hidden" name="asn_profile_id" id="editAsnProfileId">
+
+                        <div class="row g-3 mt-1">
+                            <div class="col-md-6">
+                                <label class="form-label small text-muted mb-1">Nama ASN Terpilih</label>
+                                <input type="text" id="editAsnName" class="form-control form-control-sm bg-light" readonly placeholder="Belum ada ASN terpilih">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small text-muted mb-1">NIP ASN Terpilih</label>
+                                <input type="text" id="editAsnNip" class="form-control form-control-sm bg-light" readonly placeholder="-">
                             </div>
                         </div>
                     </div>
@@ -1624,6 +1683,27 @@ function setQuickAssignDuration(months) {
     </div>
 </div>
 <script>
+window.setAsnSelection = function (prefix, id, name, nip) {
+    const asnIdInput = document.getElementById(`${prefix}AsnProfileId`);
+    const asnNameInput = document.getElementById(`${prefix}AsnName`);
+    const asnNipInput = document.getElementById(`${prefix}AsnNip`);
+    const asnSearchInput = document.getElementById(`${prefix}AsnSearch`);
+    const asnClearBtn = document.getElementById(`${prefix}AsnClearBtn`);
+    const asnDropdown = document.getElementById(`${prefix}AsnDropdown`);
+    if (!asnIdInput || !asnNameInput || !asnNipInput || !asnSearchInput || !asnClearBtn) return;
+
+    asnIdInput.value = id || '';
+    asnNameInput.value = name || '';
+    asnNipInput.value = nip || '';
+    asnSearchInput.value = id ? `${name} (${nip})` : '';
+    if (id) {
+        asnClearBtn.classList.remove('d-none');
+    } else {
+        asnClearBtn.classList.add('d-none');
+    }
+    if (asnDropdown) asnDropdown.classList.add('d-none');
+};
+
 document.addEventListener('DOMContentLoaded', function () {
     const typeSel = document.getElementById('manualTargetType');
     const balitaWrap = document.getElementById('manualBalitaFields');
@@ -1651,16 +1731,14 @@ document.addEventListener('DOMContentLoaded', function () {
         tambahModalEl.addEventListener('show.bs.modal', syncManualTargetFields);
     }
 
-    // Auto-search ASN Pendamping
-    const asnSearchInput = document.getElementById('manualAsnSearch');
-    const asnDropdown = document.getElementById('manualAsnDropdown');
-    const asnIdInput = document.getElementById('manualAsnProfileId');
-    const asnNameInput = document.getElementById('manualAsnName');
-    const asnNipInput = document.getElementById('manualAsnNip');
-    const asnClearBtn = document.getElementById('manualAsnClearBtn');
-    let asnDebounceTimer = null;
+    function initAsnAutoSearch(prefix) {
+        const asnSearchInput = document.getElementById(`${prefix}AsnSearch`);
+        const asnDropdown = document.getElementById(`${prefix}AsnDropdown`);
+        const asnClearBtn = document.getElementById(`${prefix}AsnClearBtn`);
+        let asnDebounceTimer = null;
 
-    if (asnSearchInput && asnDropdown) {
+        if (!asnSearchInput || !asnDropdown) return;
+
         asnSearchInput.addEventListener('input', function () {
             const q = this.value.trim();
             clearTimeout(asnDebounceTimer);
@@ -1691,12 +1769,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                     <div class="text-muted" style="font-size: 0.75rem;">NIP: ${item.nip} &bull; ${item.opd}</div>
                                 `;
                                 btn.addEventListener('click', function () {
-                                    asnIdInput.value = item.id;
-                                    asnNameInput.value = item.name;
-                                    asnNipInput.value = item.nip;
-                                    asnSearchInput.value = `${item.name} (${item.nip})`;
-                                    asnClearBtn.classList.remove('d-none');
-                                    asnDropdown.classList.add('d-none');
+                                    setAsnSelection(prefix, item.id, item.name, item.nip);
                                 });
                                 asnDropdown.appendChild(btn);
                             });
@@ -1709,14 +1782,11 @@ document.addEventListener('DOMContentLoaded', function () {
             }, 250);
         });
 
-        asnClearBtn.addEventListener('click', function () {
-            asnIdInput.value = '';
-            asnNameInput.value = '';
-            asnNipInput.value = '';
-            asnSearchInput.value = '';
-            asnClearBtn.classList.add('d-none');
-            asnDropdown.classList.add('d-none');
-        });
+        if (asnClearBtn) {
+            asnClearBtn.addEventListener('click', function () {
+                setAsnSelection(prefix, '', '', '');
+            });
+        }
 
         document.addEventListener('click', function (e) {
             if (!asnSearchInput.contains(e.target) && !asnDropdown.contains(e.target)) {
@@ -1724,6 +1794,9 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+
+    initAsnAutoSearch('manual');
+    initAsnAutoSearch('edit');
 });
 </script>
 @endif

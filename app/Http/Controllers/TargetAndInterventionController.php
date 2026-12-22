@@ -617,11 +617,14 @@ class TargetAndInterventionController extends Controller
             'sub_district_id' => 'nullable|exists:sub_districts,id',
             'village_id' => 'nullable|exists:villages,id',
             'address' => 'required|string|max:500',
+            'posyandu' => 'nullable|string|max:150',
+            'puskesmas' => 'nullable|string|max:150',
             'economic_status' => 'nullable|in:desil_1,desil_2,desil_3,desil_4,non_desil',
             'bpjs_status' => 'nullable|in:pbi_apbn,pbi_apbd,mandiri,non_bpjs',
             'weight_kg' => 'nullable|numeric|min:0.5|max:60',
             'height_cm' => 'nullable|numeric|min:20|max:160',
             'nutrition_status' => 'nullable|in:gizi_kurang,gizi_buruk,stunting,normal',
+            'asn_profile_id' => 'nullable|exists:asn_profiles,id',
         ]);
 
         DB::beginTransaction();
@@ -629,7 +632,11 @@ class TargetAndInterventionController extends Controller
             if ($family) {
                 $familyUpdate = [
                     'head_of_family_name' => $validated['head_of_family_name'],
-                    'address' => $validated['address'],
+                    'address' => $this->buildAddressWithFaskes(
+                        $validated['address'],
+                        $validated['posyandu'] ?? null,
+                        $validated['puskesmas'] ?? null
+                    ),
                 ];
                 if (!empty($validated['kk_number'])) {
                     $cleanKk = preg_replace('/[^0-9]/', '', $validated['kk_number']);
@@ -712,6 +719,15 @@ class TargetAndInterventionController extends Controller
                 }
             }
 
+            if ($request->has('asn_profile_id')) {
+                $this->syncTargetAsnAssignment(
+                    $child,
+                    'child',
+                    $family,
+                    !empty($validated['asn_profile_id']) ? (int) $validated['asn_profile_id'] : null
+                );
+            }
+
             AuditLogService::log('child_target_updated', $child, [], $validated);
             DB::commit();
 
@@ -745,6 +761,8 @@ class TargetAndInterventionController extends Controller
             'sub_district_id' => 'nullable|exists:sub_districts,id',
             'village_id' => 'nullable|exists:villages,id',
             'address' => 'required|string|max:500',
+            'posyandu' => 'nullable|string|max:150',
+            'puskesmas' => 'nullable|string|max:150',
             'economic_status' => 'nullable|in:desil_1,desil_2,desil_3,desil_4,non_desil',
             'bpjs_status' => 'nullable|in:pbi_apbn,pbi_apbd,mandiri,non_bpjs',
             'gestational_age_weeks' => 'nullable|integer|min:0|max:45',
@@ -752,6 +770,7 @@ class TargetAndInterventionController extends Controller
             'initial_hb' => 'nullable|numeric|min:0|max:30',
             'hpht' => 'nullable|date',
             'hpl' => 'nullable|date',
+            'asn_profile_id' => 'nullable|exists:asn_profiles,id',
         ]);
 
         DB::beginTransaction();
@@ -759,7 +778,11 @@ class TargetAndInterventionController extends Controller
             if ($family) {
                 $familyUpdate = [
                     'head_of_family_name' => $validated['head_of_family_name'],
-                    'address' => $validated['address'],
+                    'address' => $this->buildAddressWithFaskes(
+                        $validated['address'],
+                        $validated['posyandu'] ?? null,
+                        $validated['puskesmas'] ?? null
+                    ),
                 ];
                 if (!empty($validated['kk_number'])) {
                     $cleanKk = preg_replace('/[^0-9]/', '', $validated['kk_number']);
@@ -824,6 +847,15 @@ class TargetAndInterventionController extends Controller
                 'hpl' => $hpl,
             ]);
 
+            if ($request->has('asn_profile_id')) {
+                $this->syncTargetAsnAssignment(
+                    $bumil,
+                    'pregnant_mother',
+                    $family,
+                    !empty($validated['asn_profile_id']) ? (int) $validated['asn_profile_id'] : null
+                );
+            }
+
             AuditLogService::log('bumil_target_updated', $bumil, [], $validated);
             DB::commit();
 
@@ -832,6 +864,66 @@ class TargetAndInterventionController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal memperbarui data sasaran ibu hamil: ' . $e->getMessage());
+        }
+    }
+
+    private function buildAddressWithFaskes(string $address, ?string $posyandu, ?string $puskesmas): string
+    {
+        $clean = preg_replace('/\s*\((?:Posyandu|Puskesmas|Pusk)\s*:?[^)]*\)/i', '', $address);
+        $clean = trim((string) $clean, " \t\n\r\0\x0B,");
+
+        $pos = trim((string) ($posyandu ?? ''));
+        if ($pos !== '' && $pos !== '-') {
+            $clean .= ' (Posyandu: ' . $pos . ')';
+        }
+
+        $pusk = trim((string) ($puskesmas ?? ''));
+        if ($pusk !== '' && $pusk !== '-') {
+            $clean .= ' (Pusk: ' . $pusk . ')';
+        }
+
+        return $clean;
+    }
+
+    private function syncTargetAsnAssignment($target, string $targetType, ?Family $family, ?int $asnProfileId): void
+    {
+        $currentItem = $target->activeAssignmentItem;
+        if ($currentItem && $currentItem->assignment && (int) $currentItem->assignment->asn_profile_id === (int) $asnProfileId) {
+            return;
+        }
+
+        if ($currentItem) {
+            $oldAssignment = $currentItem->assignment;
+            $currentItem->delete();
+            if ($oldAssignment && $oldAssignment->items()->count() === 0) {
+                $oldAssignment->update([
+                    'status' => 'cancelled',
+                    'notes' => ($oldAssignment->notes ? $oldAssignment->notes . ' | ' : '') . 'Diubah melalui edit data sasaran',
+                ]);
+            }
+        }
+
+        if ($asnProfileId && $family) {
+            $asnProfile = AsnProfile::find($asnProfileId);
+            if ($asnProfile) {
+                $user = Auth::user();
+                $assignment = Assignment::create([
+                    'asn_profile_id' => $asnProfile->id,
+                    'family_id' => $family->id,
+                    'start_date' => now()->toDateString(),
+                    'end_date' => now()->addDays($targetType === 'child' ? 56 : 90)->toDateString(),
+                    'status' => 'active',
+                    'assigned_by' => $user?->id,
+                    'notes' => 'Dialokasikan melalui edit data sasaran oleh ' . ($user?->name ?? 'Admin'),
+                ]);
+
+                AssignmentItem::create([
+                    'assignment_id' => $assignment->id,
+                    'target_type' => $targetType,
+                    'child_id' => $targetType === 'child' ? $target->id : null,
+                    'pregnant_mother_id' => $targetType === 'pregnant_mother' ? $target->id : null,
+                ]);
+            }
         }
     }
 
