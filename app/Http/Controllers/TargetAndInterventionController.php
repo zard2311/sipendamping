@@ -292,7 +292,7 @@ class TargetAndInterventionController extends Controller
             'district_id' => 'required|exists:districts,id',
             'sub_district_id' => 'nullable|exists:sub_districts,id',
             'village_id' => 'nullable|exists:villages,id',
-            'address' => 'required|string|max:500',
+            'address' => 'nullable|string|max:500',
             'posyandu' => 'nullable|string|max:120',
             'puskesmas' => 'nullable|string|max:120',
             'economic_status' => 'nullable|in:desil_1,desil_2,desil_3,desil_4,non_desil',
@@ -616,7 +616,7 @@ class TargetAndInterventionController extends Controller
             'district_id' => 'nullable|exists:districts,id',
             'sub_district_id' => 'nullable|exists:sub_districts,id',
             'village_id' => 'nullable|exists:villages,id',
-            'address' => 'required|string|max:500',
+            'address' => 'nullable|string|max:500',
             'posyandu' => 'nullable|string|max:150',
             'puskesmas' => 'nullable|string|max:150',
             'economic_status' => 'nullable|in:desil_1,desil_2,desil_3,desil_4,non_desil',
@@ -633,7 +633,7 @@ class TargetAndInterventionController extends Controller
                 $familyUpdate = [
                     'head_of_family_name' => $validated['head_of_family_name'],
                     'address' => $this->buildAddressWithFaskes(
-                        $validated['address'],
+                        ($validated['address'] ?? '') !== '' ? $validated['address'] : ($family->address ?? '-'),
                         $validated['posyandu'] ?? null,
                         $validated['puskesmas'] ?? null
                     ),
@@ -676,11 +676,10 @@ class TargetAndInterventionController extends Controller
                 'gender' => $validated['gender'],
                 'birth_date' => $validated['birth_date'],
             ];
-            if (!empty($validated['nik'])) {
-                $cleanNik = preg_replace('/[^0-9]/', '', $validated['nik']);
-                if ($cleanNik !== '' && !FamilyMember::where('nik', $cleanNik)->where('id', '!=', $member->id)->exists()) {
-                    $memberData['nik'] = $cleanNik;
-                }
+            $nikError = $this->prepareMemberNikUpdate($member, $validated['nik'] ?? null, $memberData);
+            if ($nikError !== null) {
+                DB::rollBack();
+                return redirect()->back()->withInput()->with('error', $nikError);
             }
             $member->update($memberData);
 
@@ -731,7 +730,7 @@ class TargetAndInterventionController extends Controller
             AuditLogService::log('child_target_updated', $child, [], $validated);
             DB::commit();
 
-            return redirect()->route('targets.index', ['tab' => 'gizi_kurang'])
+            return redirect()->back()
                 ->with('status', "Data sasaran balita {$validated['name']} berhasil diperbarui.");
         } catch (\Exception $e) {
             DB::rollBack();
@@ -760,7 +759,7 @@ class TargetAndInterventionController extends Controller
             'district_id' => 'nullable|exists:districts,id',
             'sub_district_id' => 'nullable|exists:sub_districts,id',
             'village_id' => 'nullable|exists:villages,id',
-            'address' => 'required|string|max:500',
+            'address' => 'nullable|string|max:500',
             'posyandu' => 'nullable|string|max:150',
             'puskesmas' => 'nullable|string|max:150',
             'economic_status' => 'nullable|in:desil_1,desil_2,desil_3,desil_4,non_desil',
@@ -779,7 +778,7 @@ class TargetAndInterventionController extends Controller
                 $familyUpdate = [
                     'head_of_family_name' => $validated['head_of_family_name'],
                     'address' => $this->buildAddressWithFaskes(
-                        $validated['address'],
+                        ($validated['address'] ?? '') !== '' ? $validated['address'] : ($family->address ?? '-'),
                         $validated['posyandu'] ?? null,
                         $validated['puskesmas'] ?? null
                     ),
@@ -823,11 +822,10 @@ class TargetAndInterventionController extends Controller
             if (!empty($validated['birth_date'])) {
                 $memberData['birth_date'] = $validated['birth_date'];
             }
-            if (!empty($validated['nik'])) {
-                $cleanNik = preg_replace('/[^0-9]/', '', $validated['nik']);
-                if ($cleanNik !== '' && !FamilyMember::where('nik', $cleanNik)->where('id', '!=', $member->id)->exists()) {
-                    $memberData['nik'] = $cleanNik;
-                }
+            $nikError = $this->prepareMemberNikUpdate($member, $validated['nik'] ?? null, $memberData);
+            if ($nikError !== null) {
+                DB::rollBack();
+                return redirect()->back()->withInput()->with('error', $nikError);
             }
             $member->update($memberData);
 
@@ -859,12 +857,53 @@ class TargetAndInterventionController extends Controller
             AuditLogService::log('bumil_target_updated', $bumil, [], $validated);
             DB::commit();
 
-            return redirect()->route('targets.index', ['tab' => 'bumil_kek'])
+            return redirect()->back()
                 ->with('status', "Data sasaran ibu hamil {$validated['name']} berhasil diperbarui.");
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal memperbarui data sasaran ibu hamil: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Validasi & siapkan pembaruan NIK (termasuk membersihkan bentrok pada data soft-deleted
+     * dan menampilkan pesan error jelas jika NIK sudah dipakai sasaran aktif lain).
+     */
+    private function prepareMemberNikUpdate(FamilyMember $member, ?string $rawNik, array &$memberData): ?string
+    {
+        $rawNik = trim((string) ($rawNik ?? ''));
+        if ($rawNik === '' || $rawNik === $member->nik) {
+            return null;
+        }
+
+        $cleanNik = preg_replace('/[^0-9]/', '', $rawNik);
+        if ($cleanNik === '') {
+            return 'Format NIK tidak valid. Harap masukkan angka NIK (16 digit).';
+        }
+
+        if ($cleanNik === $member->nik) {
+            return null;
+        }
+
+        $existing = FamilyMember::withTrashed()
+            ->where('nik', $cleanNik)
+            ->where('id', '!=', $member->id)
+            ->first();
+
+        if ($existing) {
+            if ($existing->trashed()) {
+                // Bebaskan unique index dari data yang sudah dihapus (soft delete)
+                $existing->update([
+                    'nik' => 'DEL-' . $existing->id . '-' . substr($existing->nik, 0, 16),
+                ]);
+            } else {
+                return "NIK {$cleanNik} sudah terdaftar pada sasaran aktif lain ({$existing->name}). Perubahan NIK tidak dapat disimpan.";
+            }
+        }
+
+        $memberData['nik'] = $cleanNik;
+
+        return null;
     }
 
     private function buildAddressWithFaskes(string $address, ?string $posyandu, ?string $puskesmas): string
