@@ -235,39 +235,12 @@
                             </div>
                         </td>
 
-                        <!-- 6. Aksi & Pilihan (Skrining, Ganti, Dropdown Detail) -->
+                        <!-- 6. Aksi & Pilihan (Ganti, Atur Masa, Validasi, Selesai, Lepas) -->
                         <td class="text-center">
-                            <div class="d-flex justify-content-center align-items-center gap-1">
-                                @php
-                                    $allTilikRows = $assign->checklistAssessments ? $assign->checklistAssessments->sortByDesc('assessment_date') : collect();
-                                    $tilikCount = $allTilikRows->count();
-                                @endphp
-                                <div class="d-flex flex-column align-items-center">
-                                    <button type="button" class="btn btn-sm {{ $tilikCount > 0 ? 'btn-outline-success' : 'btn-outline-primary' }} rounded-pill px-3" 
-                                            data-bs-toggle="modal" data-bs-target="#modalDaftarTilik{{ $assign->id }}" 
-                                            title="{{ $tilikCount > 0 ? 'Buka atau Tambah Hasil Skrining' : 'Isi Form Ceklist Daftar Tilik' }}">
-                                        <i class="bi {{ $tilikCount > 0 ? 'bi-clipboard2-check-fill' : 'bi-clipboard2-pulse' }} me-1"></i> Skrining
-                                        @if($tilikCount > 1)
-                                            <span class="badge bg-success text-white rounded-pill ms-1" style="font-size: 0.65rem;">{{ $tilikCount }}x</span>
-                                        @endif
-                                    </button>
-                                    @if($tilikCount > 0)
-                                        <div class="d-flex flex-column align-items-center gap-1 mt-1">
-                                            @foreach($allTilikRows as $tilik)
-                                                <span class="text-success" style="font-size: 0.72rem; line-height: 1.25; cursor: pointer;" 
-                                                      data-bs-toggle="modal" data-bs-target="#modalDaftarTilik{{ $assign->id }}"
-                                                      title="Hasil skrining tanggal {{ \Carbon\Carbon::parse($tilik->assessment_date)->format('d/m/Y') }}">
-                                                    <i class="bi bi-calendar-check me-1"></i>{{ \Carbon\Carbon::parse($tilik->assessment_date)->format('d/m/Y') }}
-                                                    <strong class="ms-1 text-dark">({{ $tilik->coverage_rate }}%)</strong>
-                                                </span>
-                                            @endforeach
-                                        </div>
-                                    @endif
-                                </div>
-
+                            <div class="d-flex justify-content-center align-items-center">
                                 <div class="dropdown">
-                                    <button class="btn btn-sm btn-outline-secondary rounded-pill px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Pilihan Lainnya">
-                                        <i class="bi bi-three-dots-vertical"></i>
+                                    <button class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Pilihan Aksi Sasaran">
+                                        <i class="bi bi-sliders2 me-1"></i> Pilihan
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0" style="font-size: 0.85rem;">
                                         <li>
@@ -497,12 +470,7 @@ function previewFotoKunjunganModal(input) {
     @include('dashboard.partials.modal-validasi-sasaran', ['assign' => $assign])
 @endforeach
 
-<!-- 4. Modal Form Ceklist Daftar Tilik Pemantauan ASN (28 Butir Baku TPPS Jabar) -->
-@foreach($activeAssignments as $assign)
-    @include('interventions.partials.modal-daftar-tilik', ['assign' => $assign])
-@endforeach
-
-<!-- 5. Modal Atur Periode Pendampingan Mandiri oleh ASN -->
+<!-- 4. Modal Atur Periode Pendampingan Mandiri oleh ASN -->
 @foreach($activeAssignments as $assign)
 <div class="modal fade" id="modalPeriod{{ $assign->id }}" tabindex="-1" aria-labelledby="modalPeriodLabel{{ $assign->id }}" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
