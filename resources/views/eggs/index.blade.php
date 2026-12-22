@@ -182,6 +182,7 @@
                     <th>Pengiriman & Bukti</th>
                     <th>Catatan / Keterangan</th>
                     <th>ASN Pendamping</th>
+                    <th class="text-center">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -227,10 +228,36 @@
                             <div class="small fw-semibold text-dark">{{ $dist->assignment->asnProfile->name ?? '-' }}</div>
                             <small class="text-muted">{{ $dist->assignment->asnProfile->opd->code ?? '-' }}</small>
                         </td>
+                        <td class="text-center">
+                            @php
+                                $currentUser = Auth::user();
+                                $canEditDist = $currentUser->isSuperAdmin()
+                                    || $currentUser->isAdminProgram()
+                                    || ($currentUser->asnProfile && (int) $dist->assignment?->asn_profile_id === (int) $currentUser->asnProfile->id);
+                            @endphp
+                            @if($canEditDist)
+                                <button type="button"
+                                    class="btn btn-outline-primary btn-sm rounded-pill px-3 btn-edit-telur"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalEditTelur"
+                                    data-update-url="{{ route('eggs.update', $dist->id) }}"
+                                    data-recipient="{{ $dist->recipient_name }}"
+                                    data-date="{{ $dist->distribution_date->format('Y-m-d') }}"
+                                    data-quantity="{{ $dist->quantity_given }}"
+                                    data-method="{{ $dist->delivery_method ?? 'diantar_langsung' }}"
+                                    data-notes="{{ $dist->notes ?? '' }}"
+                                    data-has-photo="{{ $dist->proof_photo_path ? '1' : '0' }}"
+                                    title="Edit Catatan Telur">
+                                    <i class="bi bi-pencil-square me-1"></i> Edit
+                                </button>
+                            @else
+                                <span class="text-muted small">-</span>
+                            @endif
+                        </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="text-center py-4 text-muted">
+                        <td colspan="7" class="text-center py-4 text-muted">
                             Belum ada riwayat distribusi telur yang tercatat pada bulan ini.
                         </td>
                     </tr>
@@ -244,6 +271,60 @@
     </div>
 </div>
 
+<!-- Modal Edit Catatan Distribusi Telur -->
+<div class="modal fade" id="modalEditTelur" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="formEditTelur" method="POST" enctype="multipart/form-data" class="modal-content border-0 shadow">
+            @csrf
+            @method('PUT')
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2"></i> Edit Catatan Distribusi Telur</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="alert alert-primary bg-primary bg-opacity-10 border-primary border-opacity-25 py-2 px-3 small rounded-3 mb-3">
+                    <div class="text-muted" style="font-size: 0.74rem;">Sasaran Penerima Telur:</div>
+                    <strong id="editTelurRecipient" class="text-dark">-</strong>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Tanggal Distribusi</label>
+                        <input type="date" name="distribution_date" id="editTelurDate" class="form-control" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Jumlah Butir Telur</label>
+                        <input type="number" name="quantity_given" id="editTelurQuantity" class="form-control" min="1" max="500" required>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold"><i class="bi bi-truck me-1 text-primary"></i> Konfirmasi Pengiriman Telur</label>
+                    <select name="delivery_method" id="editTelurMethod" class="form-select" required>
+                        <option value="diantar_langsung">🛵 1. Diantar langsung ke sasaran</option>
+                        <option value="melalui_kader">👥 2. Dikirim melalui kader</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold"><i class="bi bi-camera me-1 text-primary"></i> Ganti Foto Bukti Pengiriman (Opsional)</label>
+                    <input type="file" name="proof_photo" class="form-control" accept="image/jpeg,image/png,image/webp">
+                    <small id="editTelurPhotoHint" class="text-muted d-block mt-1" style="font-size: 0.75rem;">Kosongkan jika tidak ingin mengganti foto bukti (JPG/PNG/WebP, maks 5MB).</small>
+                </div>
+
+                <div class="mb-0">
+                    <label class="form-label small fw-bold">Catatan / Keterangan</label>
+                    <textarea name="notes" id="editTelurNotes" class="form-control" rows="2" placeholder="Contoh: Koreksi jumlah telur yang diserahkan..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold"><i class="bi bi-save me-1"></i> Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
     document.getElementById('selectChildModal')?.addEventListener('change', function() {
         const selected = this.options[this.selectedIndex];
@@ -251,6 +332,20 @@
         if(assignId) {
             document.getElementById('inputAssignModal').value = assignId;
         }
+    });
+
+    document.querySelectorAll('.btn-edit-telur').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.getElementById('formEditTelur').action = this.dataset.updateUrl;
+            document.getElementById('editTelurRecipient').textContent = this.dataset.recipient || '-';
+            document.getElementById('editTelurDate').value = this.dataset.date || '';
+            document.getElementById('editTelurQuantity').value = this.dataset.quantity || 1;
+            document.getElementById('editTelurMethod').value = this.dataset.method || 'diantar_langsung';
+            document.getElementById('editTelurNotes').value = this.dataset.notes || '';
+            document.getElementById('editTelurPhotoHint').textContent = this.dataset.hasPhoto === '1'
+                ? 'Foto bukti sudah tersimpan. Kosongkan jika tidak ingin mengganti foto (JPG/PNG/WebP, maks 5MB).'
+                : 'Belum ada foto bukti. Unggah foto baru jika diperlukan (JPG/PNG/WebP, maks 5MB).';
+        });
     });
 </script>
 @endsection
