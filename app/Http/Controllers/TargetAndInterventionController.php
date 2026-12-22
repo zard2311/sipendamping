@@ -287,17 +287,22 @@ class TargetAndInterventionController extends Controller
             'gender' => 'nullable|in:L,P',
             'birth_date' => 'nullable|date',
             'head_of_family_name' => 'required|string|max:255',
-            'kk_number' => 'nullable|string|max:20',
+            'kk_number' => 'nullable|string|max:30',
+            'phone_number' => 'nullable|string|max:30',
             'district_id' => 'required|exists:districts,id',
             'sub_district_id' => 'nullable|exists:sub_districts,id',
             'village_id' => 'nullable|exists:villages,id',
             'address' => 'required|string|max:500',
-            'weight_kg' => 'nullable|numeric|min:1|max:50',
-            'height_cm' => 'nullable|numeric|min:30|max:150',
+            'posyandu' => 'nullable|string|max:120',
+            'puskesmas' => 'nullable|string|max:120',
+            'economic_status' => 'nullable|in:desil_1,desil_2,desil_3,desil_4,non_desil',
+            'bpjs_status' => 'nullable|in:pbi_apbn,pbi_apbd,mandiri,non_bpjs',
+            'weight_kg' => 'nullable|numeric|min:0.5|max:60',
+            'height_cm' => 'nullable|numeric|min:20|max:160',
             'nutrition_status' => 'nullable|in:gizi_kurang,gizi_buruk,stunting,normal',
             'gestational_age_weeks' => 'nullable|integer|min:1|max:45',
-            'lila' => 'nullable|numeric|min:10|max:50',
-            'hb' => 'nullable|numeric|min:3|max:20',
+            'lila' => 'nullable|numeric|min:0|max:100',
+            'hb' => 'nullable|numeric|min:0|max:30',
             'hpht' => 'nullable|date',
             'hpl' => 'nullable|date',
             'asn_profile_id' => 'nullable|exists:asn_profiles,id',
@@ -319,14 +324,26 @@ class TargetAndInterventionController extends Controller
                 $kkNumber = '32' . date('ym') . str_pad((string) mt_rand(1, 9999999999), 10, '0', STR_PAD_LEFT);
             }
 
+            $fullAddress = trim($validated['address']);
+            if (!empty($validated['posyandu']) && !str_contains(strtolower($fullAddress), 'posyandu')) {
+                $fullAddress .= ' (Posyandu: ' . trim($validated['posyandu']) . ')';
+            }
+            if (!empty($validated['puskesmas']) && !str_contains(strtolower($fullAddress), 'pusk')) {
+                $fullAddress .= ' (Pusk: ' . trim($validated['puskesmas']) . ')';
+            }
+
+            $economicStatus = $validated['economic_status'] ?? 'desil_1';
+            $bpjsStatus = $validated['bpjs_status'] ?? 'pbi_apbn';
+
             $family = Family::create([
                 'family_card_number' => $kkNumber,
                 'head_of_family_name' => $validated['head_of_family_name'],
+                'phone_number' => $validated['phone_number'] ?? null,
                 'village_id' => $villageId,
-                'address' => $validated['address'],
-                'economic_status' => 'desil_1',
-                'is_poor_family' => true,
-                'bpjs_status' => 'pbi_apbn',
+                'address' => $fullAddress,
+                'economic_status' => $economicStatus,
+                'is_poor_family' => $economicStatus !== 'non_desil',
+                'bpjs_status' => $bpjsStatus,
             ]);
 
             $nik = preg_replace('/[^0-9]/', '', (string) ($validated['nik'] ?? ''));
@@ -590,21 +607,61 @@ class TargetAndInterventionController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'nik' => 'nullable|string|max:20',
+            'nik' => 'nullable|string|max:30',
             'gender' => 'required|in:L,P',
             'birth_date' => 'required|date',
             'head_of_family_name' => 'required|string|max:255',
+            'kk_number' => 'nullable|string|max:30',
+            'phone_number' => 'nullable|string|max:30',
+            'district_id' => 'nullable|exists:districts,id',
+            'sub_district_id' => 'nullable|exists:sub_districts,id',
+            'village_id' => 'nullable|exists:villages,id',
             'address' => 'required|string|max:500',
+            'economic_status' => 'nullable|in:desil_1,desil_2,desil_3,desil_4,non_desil',
+            'bpjs_status' => 'nullable|in:pbi_apbn,pbi_apbd,mandiri,non_bpjs',
+            'weight_kg' => 'nullable|numeric|min:0.5|max:60',
+            'height_cm' => 'nullable|numeric|min:20|max:160',
             'nutrition_status' => 'nullable|in:gizi_kurang,gizi_buruk,stunting,normal',
         ]);
 
         DB::beginTransaction();
         try {
             if ($family) {
-                $family->update([
+                $familyUpdate = [
                     'head_of_family_name' => $validated['head_of_family_name'],
                     'address' => $validated['address'],
-                ]);
+                ];
+                if (!empty($validated['kk_number'])) {
+                    $cleanKk = preg_replace('/[^0-9]/', '', $validated['kk_number']);
+                    if ($cleanKk !== '') {
+                        $familyUpdate['family_card_number'] = $cleanKk;
+                    }
+                }
+                if (array_key_exists('phone_number', $validated)) {
+                    $familyUpdate['phone_number'] = $validated['phone_number'];
+                }
+                if (!empty($validated['village_id'])) {
+                    $familyUpdate['village_id'] = $validated['village_id'];
+                } elseif (!empty($validated['sub_district_id'])) {
+                    $vId = Village::where('sub_district_id', $validated['sub_district_id'])->value('id');
+                    if ($vId) {
+                        $familyUpdate['village_id'] = $vId;
+                    }
+                } elseif (!empty($validated['district_id'])) {
+                    $sId = SubDistrict::where('district_id', $validated['district_id'])->value('id');
+                    $vId = $sId ? Village::where('sub_district_id', $sId)->value('id') : null;
+                    if ($vId) {
+                        $familyUpdate['village_id'] = $vId;
+                    }
+                }
+                if (!empty($validated['economic_status'])) {
+                    $familyUpdate['economic_status'] = $validated['economic_status'];
+                    $familyUpdate['is_poor_family'] = $validated['economic_status'] !== 'non_desil';
+                }
+                if (!empty($validated['bpjs_status'])) {
+                    $familyUpdate['bpjs_status'] = $validated['bpjs_status'];
+                }
+                $family->update($familyUpdate);
             }
 
             $memberData = [
@@ -630,10 +687,36 @@ class TargetAndInterventionController extends Controller
                 ]);
             }
 
+            if (isset($validated['weight_kg']) || isset($validated['height_cm'])) {
+                $latest = $child->latestMeasurement;
+                $ageMonths = max(0, (int) Carbon::parse($validated['birth_date'])->diffInMonths(now()));
+                $ns = $validated['nutrition_status'] ?? 'gizi_kurang';
+                $statusBbTb = $ns === 'gizi_buruk' ? 'gizi_buruk' : ($ns === 'gizi_kurang' ? 'gizi_kurang' : 'gizi_baik');
+                if ($latest) {
+                    $latest->update([
+                        'age_in_months' => $ageMonths,
+                        'weight' => $validated['weight_kg'] ?? $latest->weight,
+                        'height' => $validated['height_cm'] ?? $latest->height,
+                        'status_bb_tb' => $statusBbTb,
+                    ]);
+                } else {
+                    ChildMeasurement::create([
+                        'child_id' => $child->id,
+                        'measurement_date' => now()->toDateString(),
+                        'age_in_months' => $ageMonths,
+                        'weight' => $validated['weight_kg'] ?? 8.5,
+                        'height' => $validated['height_cm'] ?? 75.0,
+                        'status_bb_tb' => $statusBbTb,
+                        'recorded_by' => auth()->id(),
+                    ]);
+                }
+            }
+
             AuditLogService::log('child_target_updated', $child, [], $validated);
             DB::commit();
 
-            return back()->with('status', "Data sasaran balita {$validated['name']} berhasil diperbarui.");
+            return redirect()->route('targets.index', ['tab' => 'gizi_kurang'])
+                ->with('status', "Data sasaran balita {$validated['name']} berhasil diperbarui.");
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal memperbarui data sasaran balita: ' . $e->getMessage());
@@ -653,12 +736,20 @@ class TargetAndInterventionController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'nik' => 'nullable|string|max:20',
+            'nik' => 'nullable|string|max:30',
             'birth_date' => 'nullable|date',
             'head_of_family_name' => 'required|string|max:255',
+            'kk_number' => 'nullable|string|max:30',
+            'phone_number' => 'nullable|string|max:30',
+            'district_id' => 'nullable|exists:districts,id',
+            'sub_district_id' => 'nullable|exists:sub_districts,id',
+            'village_id' => 'nullable|exists:villages,id',
             'address' => 'required|string|max:500',
-            'initial_lila' => 'nullable|numeric|min:10|max:50',
-            'initial_hb' => 'nullable|numeric|min:3|max:20',
+            'economic_status' => 'nullable|in:desil_1,desil_2,desil_3,desil_4,non_desil',
+            'bpjs_status' => 'nullable|in:pbi_apbn,pbi_apbd,mandiri,non_bpjs',
+            'gestational_age_weeks' => 'nullable|integer|min:0|max:45',
+            'initial_lila' => 'nullable|numeric|min:0|max:100',
+            'initial_hb' => 'nullable|numeric|min:0|max:30',
             'hpht' => 'nullable|date',
             'hpl' => 'nullable|date',
         ]);
@@ -666,10 +757,41 @@ class TargetAndInterventionController extends Controller
         DB::beginTransaction();
         try {
             if ($family) {
-                $family->update([
+                $familyUpdate = [
                     'head_of_family_name' => $validated['head_of_family_name'],
                     'address' => $validated['address'],
-                ]);
+                ];
+                if (!empty($validated['kk_number'])) {
+                    $cleanKk = preg_replace('/[^0-9]/', '', $validated['kk_number']);
+                    if ($cleanKk !== '') {
+                        $familyUpdate['family_card_number'] = $cleanKk;
+                    }
+                }
+                if (array_key_exists('phone_number', $validated)) {
+                    $familyUpdate['phone_number'] = $validated['phone_number'];
+                }
+                if (!empty($validated['village_id'])) {
+                    $familyUpdate['village_id'] = $validated['village_id'];
+                } elseif (!empty($validated['sub_district_id'])) {
+                    $vId = Village::where('sub_district_id', $validated['sub_district_id'])->value('id');
+                    if ($vId) {
+                        $familyUpdate['village_id'] = $vId;
+                    }
+                } elseif (!empty($validated['district_id'])) {
+                    $sId = SubDistrict::where('district_id', $validated['district_id'])->value('id');
+                    $vId = $sId ? Village::where('sub_district_id', $sId)->value('id') : null;
+                    if ($vId) {
+                        $familyUpdate['village_id'] = $vId;
+                    }
+                }
+                if (!empty($validated['economic_status'])) {
+                    $familyUpdate['economic_status'] = $validated['economic_status'];
+                    $familyUpdate['is_poor_family'] = $validated['economic_status'] !== 'non_desil';
+                }
+                if (!empty($validated['bpjs_status'])) {
+                    $familyUpdate['bpjs_status'] = $validated['bpjs_status'];
+                }
+                $family->update($familyUpdate);
             }
 
             $memberData = [
@@ -688,10 +810,12 @@ class TargetAndInterventionController extends Controller
 
             $lila = isset($validated['initial_lila']) ? (float) $validated['initial_lila'] : (float) $bumil->initial_lila;
             $hb = isset($validated['initial_hb']) ? (float) $validated['initial_hb'] : (float) $bumil->initial_hb;
-            $hpht = $validated['hpht'] ?? ($bumil->hpht ? $bumil->hpht->toDateString() : now()->subWeeks(16)->toDateString());
+            $weeks = isset($validated['gestational_age_weeks']) ? (int) $validated['gestational_age_weeks'] : (int) $bumil->gestational_age_weeks_init;
+            $hpht = $validated['hpht'] ?? ($bumil->hpht ? $bumil->hpht->toDateString() : now()->subWeeks(max(1, $weeks))->toDateString());
             $hpl = $validated['hpl'] ?? Carbon::parse($hpht)->addDays(280)->toDateString();
 
             $bumil->update([
+                'gestational_age_weeks_init' => $weeks,
                 'initial_lila' => $lila,
                 'initial_hb' => $hb,
                 'is_kek_indicator' => $lila > 0 && $lila < 23.5,
@@ -703,7 +827,8 @@ class TargetAndInterventionController extends Controller
             AuditLogService::log('bumil_target_updated', $bumil, [], $validated);
             DB::commit();
 
-            return back()->with('status', "Data sasaran ibu hamil {$validated['name']} berhasil diperbarui.");
+            return redirect()->route('targets.index', ['tab' => 'bumil_kek'])
+                ->with('status', "Data sasaran ibu hamil {$validated['name']} berhasil diperbarui.");
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal memperbarui data sasaran ibu hamil: ' . $e->getMessage());

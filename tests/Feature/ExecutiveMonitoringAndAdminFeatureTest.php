@@ -272,13 +272,23 @@ class ExecutiveMonitoringAndAdminFeatureTest extends TestCase
         $this->actingAs($adminProgram)->put(route('targets.bumil.update', $bumil->id), [
             'name' => 'Ibu Diperbarui',
             'head_of_family_name' => 'Suami Diperbarui',
+            'kk_number' => '3273010101019999',
+            'phone_number' => '081234567890',
             'address' => 'Jl. Margasari Baru',
+            'economic_status' => 'desil_2',
+            'bpjs_status' => 'mandiri',
+            'gestational_age_weeks' => 24,
             'initial_lila' => 22.0,
             'initial_hb' => 11.2,
         ])->assertRedirect();
 
         $this->assertSame('Ibu Diperbarui', $bumilMember->fresh()->name);
         $this->assertSame('Suami Diperbarui', $family->fresh()->head_of_family_name);
+        $this->assertSame('3273010101019999', $family->fresh()->family_card_number);
+        $this->assertSame('081234567890', $family->fresh()->phone_number);
+        $this->assertSame('desil_2', $family->fresh()->economic_status);
+        $this->assertSame('mandiri', $family->fresh()->bpjs_status);
+        $this->assertSame(24, $bumil->fresh()->gestational_age_weeks_init);
 
         $this->actingAs($adminProgram)->put(route('targets.children.update', $child->id), [
             'name' => 'Balita Diperbarui',
@@ -286,10 +296,13 @@ class ExecutiveMonitoringAndAdminFeatureTest extends TestCase
             'birth_date' => '2024-02-15',
             'head_of_family_name' => 'Suami Diperbarui',
             'address' => 'Jl. Margasari Baru',
+            'weight_kg' => 9.2,
+            'height_cm' => 78.5,
             'nutrition_status' => 'stunting',
         ])->assertRedirect();
 
         $this->assertSame('Balita Diperbarui', $childMember->fresh()->name);
+        $this->assertEquals(9.2, (float) $child->fresh()->latestMeasurement->weight);
 
         // Exclude Balita dengan alasan panjang (> 50 karakter) tidak boleh error truncation
         $this->actingAs($adminProgram)->post(route('targets.children.exclude', $child->id), [
