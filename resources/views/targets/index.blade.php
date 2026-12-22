@@ -112,7 +112,7 @@
 
     <div class="small text-muted">
         @if($tab === 'gizi_kurang')
-            Menampilkan data balita dengan status indikasi underweight / gizi kurang
+            Menampilkan data balita sasaran gizi kurang / stunting
         @else
             Menampilkan data ibu hamil dengan lingkar lengan atas (LiLA) &lt; 23.5 cm
         @endif
@@ -339,7 +339,7 @@
                                 </div>
                                 <div class="mt-1">
                                     <span class="badge bg-warning bg-opacity-25 text-dark" style="font-size: 0.725rem;">
-                                        {{ $child->latest_underweight_status ?? 'Gizi Kurang' }}
+                                        {{ $child->nutrition_status_label }}
                                     </span>
                                 </div>
                             </td>
