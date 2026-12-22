@@ -369,6 +369,14 @@
                         <label class="form-label small fw-bold">Tindakan / Solusi yang Diberikan</label>
                         <textarea name="action_taken" class="form-control" rows="2" placeholder="Pemberian telur, edukasi gizi, rujukan faskes"></textarea>
                     </div>
+                    <div class="mb-1">
+                        <label class="form-label small fw-bold"><i class="bi bi-camera-fill text-success me-1"></i> Upload Bukti Foto Kunjungan Rumah</label>
+                        <input type="file" name="photo" id="inputFotoKunjunganModal" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp" onchange="previewFotoKunjunganModal(this)">
+                        <div class="form-text text-muted" style="font-size: 0.74rem;">Format JPG, PNG, atau WebP (maks. 5 MB).</div>
+                        <div id="previewFotoKunjunganWrap" class="mt-2 d-none">
+                            <img id="previewFotoKunjunganImg" src="" alt="Preview Bukti Kunjungan" class="img-thumbnail rounded-3" style="max-height: 140px; object-fit: cover;">
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer bg-light py-2">
                     <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Tutup</button>
@@ -378,6 +386,23 @@
         </div>
     </div>
 </div>
+<script>
+function previewFotoKunjunganModal(input) {
+    const wrap = document.getElementById('previewFotoKunjunganWrap');
+    const img = document.getElementById('previewFotoKunjunganImg');
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            img.src = e.target.result;
+            wrap.classList.remove('d-none');
+        };
+        reader.readAsDataURL(input.files[0]);
+    } else {
+        img.src = '';
+        wrap.classList.add('d-none');
+    }
+}
+</script>
 
 <!-- 2. Modal Catat Pembagian Telur -->
 <div class="modal fade" id="modalTelur" tabindex="-1" aria-hidden="true">

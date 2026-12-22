@@ -64,8 +64,9 @@
                         </div>
 
                         <div class="col-12">
-                            <label class="form-label small fw-bold">Foto Dokumentasi Kunjungan (Opsional)</label>
-                            <input type="file" name="photo" class="form-control" accept="image/*">
+                            <label class="form-label small fw-bold"><i class="bi bi-camera-fill text-success me-1"></i> Upload Bukti Foto Kunjungan Rumah (Opsional)</label>
+                            <input type="file" name="photo" class="form-control" accept="image/jpeg,image/png,image/webp">
+                            <div class="form-text text-muted small">Format JPG, PNG, atau WebP (maks. 5 MB).</div>
                         </div>
                     </div>
                 </div>
@@ -89,6 +90,7 @@
                     <th>Sasaran di Rumah</th>
                     <th>Hasil & Masalah</th>
                     <th>Tindakan / Intervensi</th>
+                    <th class="text-center">Bukti Foto</th>
                     <th>ASN Pendamping</th>
                 </tr>
             </thead>
@@ -123,6 +125,15 @@
                         <td>
                             <span class="small text-muted">{{ $v->action_taken ?? 'Tidak ada tindakan khusus.' }}</span>
                         </td>
+                        <td class="text-center">
+                            @if($v->photo_path)
+                                <a href="{{ asset('storage/' . $v->photo_path) }}" target="_blank" rel="noopener noreferrer" class="d-inline-block" title="Lihat Bukti Foto Kunjungan">
+                                    <img src="{{ asset('storage/' . $v->photo_path) }}" alt="Bukti Kunjungan" class="rounded-2 border shadow-sm" style="width: 52px; height: 52px; object-fit: cover;">
+                                </a>
+                            @else
+                                <span class="badge bg-light text-muted border fw-normal">Belum ada</span>
+                            @endif
+                        </td>
                         <td>
                             <div class="small fw-semibold">{{ $v->assignment->asnProfile->name ?? '-' }}</div>
                             <small class="text-muted">{{ $v->assignment->asnProfile->opd->code ?? '-' }}</small>
@@ -130,7 +141,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="text-center py-4 text-muted">
+                        <td colspan="7" class="text-center py-4 text-muted">
                             Belum ada riwayat kunjungan yang tercatat. Silakan klik tombol "Catat Kunjungan Baru".
                         </td>
                     </tr>
