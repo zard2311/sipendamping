@@ -20,7 +20,7 @@
                 <span class="badge rounded-pill text-white fw-bold px-2.5 py-1" style="background: var(--kinerja-green); font-size: 0.72rem;">SOP RESMI</span>
             </div>
             <p class="text-muted small mb-0 mt-1">
-                Panduan komprehensif 5 tahapan terstruktur: Pemilihan Sasaran, Kunjungan Rumah, Distribusi 2 Telur/Hari, Pengisian Daftar Tilik, hingga Pernyataan Selesai Pendampingan.
+                Panduan komprehensif 4 tahapan terstruktur: Pemilihan Sasaran, Kunjungan Rumah, Distribusi 2 Telur/Hari, hingga Pernyataan Selesai Pendampingan.
             </p>
         </div>
         <div class="d-flex gap-2">
@@ -33,7 +33,7 @@
         </div>
     </div>
 
-    <!-- Banner Ringkasan 5 Tahap Siklus Pendampingan -->
+    <!-- Banner Ringkasan 4 Tahap Siklus Pendampingan -->
     <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden" style="background: linear-gradient(135deg, #064e3b 0%, #065f46 60%, #047857 100%); color: #ffffff;">
         <div class="card-body p-4 p-lg-5 position-relative">
             <!-- Background Decorative Pattern -->
@@ -58,7 +58,7 @@
                     <div class="row g-3">
                         <div class="col-6 col-md-3">
                             <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.1);">
-                                <div class="text-warning fw-bold fs-4">5 Tahap</div>
+                                <div class="text-warning fw-bold fs-4">4 Tahap</div>
                                 <div class="text-white-50 small" style="font-size: 0.75rem;">Siklus Pendampingan</div>
                             </div>
                         </div>
@@ -70,8 +70,8 @@
                         </div>
                         <div class="col-6 col-md-3">
                             <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.1);">
-                                <div class="text-warning fw-bold fs-4">28 Butir</div>
-                                <div class="text-white-50 small" style="font-size: 0.75rem;">Instrumen Tilik Balita</div>
+                                <div class="text-warning fw-bold fs-4">56 / 90 Hr</div>
+                                <div class="text-white-50 small" style="font-size: 0.75rem;">Durasi Balita & Bumil</div>
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
@@ -90,7 +90,7 @@
                         <p class="text-muted small mb-3">Sistem Informasi Pendampingan Terpadu Penanganan Stunting Terintegrasi Kinerja Jabar</p>
                         <div class="d-grid gap-2">
                             <a href="#tahap-1" class="btn btn-sm btn-outline-success rounded-pill fw-semibold">
-                                <i class="bi bi-arrow-down-circle me-1"></i> Pelajari Alur 5 Tahap
+                                <i class="bi bi-arrow-down-circle me-1"></i> Pelajari Alur 4 Tahap
                             </a>
                         </div>
                     </div>
@@ -99,11 +99,11 @@
         </div>
     </div>
 
-    <!-- Visual Stepper Progress Bar (Interaktif 5 Tahap) -->
+    <!-- Visual Stepper Progress Bar (Interaktif 4 Tahap) -->
     <div class="card border-0 shadow-sm rounded-4 mb-4">
         <div class="card-body p-3 p-md-4">
             <h6 class="fw-bold text-dark mb-3 text-uppercase font-heading" style="font-size: 0.8rem; letter-spacing: 0.5px;">
-                <i class="bi bi-diagram-3-fill text-success me-1"></i> Peta Jalan Siklus Pendampingan ASN (Roadmap 5 Langkah)
+                <i class="bi bi-diagram-3-fill text-success me-1"></i> Peta Jalan Siklus Pendampingan ASN (Roadmap 4 Langkah)
             </h6>
 
             <div class="row g-2 g-md-3 text-center">
@@ -133,16 +133,8 @@
                 </div>
                 <!-- Tahap 4 -->
                 <div class="col">
-                    <a href="#tahap-4" class="text-decoration-none text-dark d-block p-2 p-md-3 rounded-3 border border-2 border-info bg-info bg-opacity-10 transition-hover">
-                        <div class="badge rounded-circle bg-info text-white mb-2 fs-6" style="width: 34px; height: 34px; line-height: 24px;">4</div>
-                        <div class="fw-bold small text-truncate">Isi Daftar Tilik</div>
-                        <div class="text-muted d-none d-md-block" style="font-size: 0.7rem;">28 Butir & Deteksi Bahaya</div>
-                    </a>
-                </div>
-                <!-- Tahap 5 -->
-                <div class="col">
-                    <a href="#tahap-5" class="text-decoration-none text-dark d-block p-2 p-md-3 rounded-3 border border-2 border-success bg-success bg-opacity-10 transition-hover">
-                        <div class="badge rounded-circle bg-success text-white mb-2 fs-6" style="width: 34px; height: 34px; line-height: 24px;">5</div>
+                    <a href="#tahap-4" class="text-decoration-none text-dark d-block p-2 p-md-3 rounded-3 border border-2 border-success bg-success bg-opacity-10 transition-hover">
+                        <div class="badge rounded-circle bg-success text-white mb-2 fs-6" style="width: 34px; height: 34px; line-height: 24px;">4</div>
                         <div class="fw-bold small text-truncate">Selesai Dampingan</div>
                         <div class="text-muted d-none d-md-block" style="font-size: 0.7rem;">Graduation & Pelepasan</div>
                     </a>
@@ -174,13 +166,8 @@
             </button>
         </li>
         <li class="nav-item" role="presentation">
-            <button class="nav-link rounded-3 py-2.5 fw-semibold" id="tab-tilik-tab" data-bs-toggle="tab" data-bs-target="#tab-tilik" type="button" role="tab">
-                <i class="bi bi-card-checklist me-1"></i> 4. 28 Butir Tilik
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
             <button class="nav-link rounded-3 py-2.5 fw-semibold" id="tab-selesai-tab" data-bs-toggle="tab" data-bs-target="#tab-selesai" type="button" role="tab">
-                <i class="bi bi-award-fill me-1"></i> 5. Selesai Pendampingan
+                <i class="bi bi-award-fill me-1"></i> 4. Selesai Pendampingan
             </button>
         </li>
     </ul>
@@ -472,220 +459,11 @@
             <div class="card border-0 shadow-sm rounded-4 mb-4" id="tahap-4">
                 <div class="card-header bg-white border-bottom py-3 px-4 d-flex align-items-center justify-content-between">
                     <div class="d-flex align-items-center gap-3">
-                        <div class="rounded-3 d-flex align-items-center justify-content-center text-white fw-bold shadow-sm" style="width: 44px; height: 44px; background: #0d9488; font-size: 1.25rem;">
+                        <div class="rounded-3 d-flex align-items-center justify-content-center text-white fw-bold shadow-sm" style="width: 44px; height: 44px; background: #059669; font-size: 1.25rem;">
                             4
                         </div>
                         <div>
-                            <span class="badge bg-teal bg-opacity-10 text-dark fw-bold px-2 py-0.5 mb-0.5" style="font-size: 0.7rem; background-color: #ccfbf1; color: #0f766e !important;">TAHAP 4</span>
-                            <h5 class="fw-bold text-dark mb-0 font-heading">Pemantauan Berkala & Pengisian Daftar Tilik Terstruktur</h5>
-                        </div>
-                    </div>
-                    <a href="{{ route('interventions.screening') }}" class="btn btn-sm btn-outline-info rounded-pill px-3 d-print-none text-dark">
-                        Buka Instrumen Tilik <i class="bi bi-arrow-right ms-1"></i>
-                    </a>
-                </div>
-                <div class="card-body p-4">
-                    <p class="text-muted small mb-4">
-                        Daftar Tilik Pemantauan adalah instrumen evaluasi baku ilmiah yang diadopsi dari standar audit nutrisi Kementerian Kesehatan dan Dinas Kesehatan Provinsi Jawa Barat. Pengisian dilakukan secara berkala (minimal 1 kali per bulan) untuk mengidentifikasi keberhasilan maupun hambatan sasaran:
-                    </p>
-
-                    <div class="row g-4">
-                        <!-- Instrumen Balita (28 Butir) -->
-                        <div class="col-lg-6">
-                            <div class="border rounded-3 p-3 bg-white h-100 shadow-xs">
-                                <div class="d-flex align-items-center justify-content-between border-bottom pb-2 mb-3">
-                                    <div class="fw-bold text-dark">
-                                        <i class="bi bi-person-arms-up text-primary me-1"></i> Instrumen Balita Gizi Kurang (28 Butir)
-                                    </div>
-                                    <span class="badge bg-primary">6 Bagian Evaluasi</span>
-                                </div>
-
-                                <div class="accordion accordion-flush" id="accordionBalita">
-                                    <div class="accordion-item">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed py-2 px-0 fw-semibold text-dark small" type="button" data-bs-toggle="collapse" data-bs-target="#balita1">
-                                                I. Kunjungan & Pendampingan Keluarga (Butir 1-4)
-                                            </button>
-                                        </h2>
-                                        <div id="balita1" class="accordion-collapse collapse" data-bs-parent="#accordionBalita">
-                                            <div class="accordion-body px-0 py-2 text-muted small" style="font-size: 0.78rem;">
-                                                Kontak pendampingan rutin, identifikasi kendala keluarga, pemahaman orang tua mengenai gizi, dan kesediaan mengikuti pemantauan pertumbuhan.
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="accordion-item">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed py-2 px-0 fw-semibold text-dark small" type="button" data-bs-toggle="collapse" data-bs-target="#balita2">
-                                                II. Kepatuhan Konsumsi Intervensi Pangan (Butir 5-9)
-                                            </button>
-                                        </h2>
-                                        <div id="balita2" class="accordion-collapse collapse" data-bs-parent="#accordionBalita">
-                                            <div class="accordion-body px-0 py-2 text-muted small" style="font-size: 0.78rem;">
-                                                Ketepatan jadwal penerimaan telur/PMT, kepatuhan balita mengonsumsi 2 butir/hari, identifikasi kendala nafsu makan, dan cara pengolahan higienis.
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="accordion-item">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed py-2 px-0 fw-semibold text-dark small" type="button" data-bs-toggle="collapse" data-bs-target="#balita3">
-                                                III. Pola Makan & Asupan Balita (Butir 10-14)
-                                            </button>
-                                        </h2>
-                                        <div id="balita3" class="accordion-collapse collapse" data-bs-parent="#accordionBalita">
-                                            <div class="accordion-body px-0 py-2 text-muted small" style="font-size: 0.78rem;">
-                                                Frekuensi makan utama & selingan, porsi makanan, variasi lauk pauk hewani/nabati, dan edukasi pemberian makan sesuai umur balita.
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="accordion-item">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed py-2 px-0 fw-semibold text-dark small" type="button" data-bs-toggle="collapse" data-bs-target="#balita4">
-                                                IV. Pemantauan Pertumbuhan KMS & Kesehatan (Butir 15-20)
-                                            </button>
-                                        </h2>
-                                        <div id="balita4" class="accordion-collapse collapse" data-bs-parent="#accordionBalita">
-                                            <div class="accordion-body px-0 py-2 text-muted small" style="font-size: 0.78rem;">
-                                                Penimbangan Berat Badan bulanan, pengukuran Panjang/Tinggi Badan, pencatatan Buku KIA, evaluasi grafik KMS, dan rujukan ke faskes bila berat badan turun/tidak naik (T).
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="accordion-item">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed py-2 px-0 fw-semibold text-dark small" type="button" data-bs-toggle="collapse" data-bs-target="#balita5">
-                                                V. Pola Asuh & Perilaku Hidup Sehat (Butir 21-24)
-                                            </button>
-                                        </h2>
-                                        <div id="balita5" class="accordion-collapse collapse" data-bs-parent="#accordionBalita">
-                                            <div class="accordion-body px-0 py-2 text-muted small" style="font-size: 0.78rem;">
-                                                Praktik cuci tangan pakai sabun (CTPS), sanitasi air bersih, jamban sehat keluarga, dan kepatuhan imunisasi dasar lengkap.
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="accordion-item">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed py-2 px-0 fw-semibold text-dark small" type="button" data-bs-toggle="collapse" data-bs-target="#balita6">
-                                                VI. Koordinasi Lintas Sektor & Rencana Tindak Lanjut (Butir 25-28)
-                                            </button>
-                                        </h2>
-                                        <div id="balita6" class="accordion-collapse collapse" data-bs-parent="#accordionBalita">
-                                            <div class="accordion-body px-0 py-2 text-muted small" style="font-size: 0.78rem;">
-                                                Koordinasi rutin dengan Kader Posyandu/Bidan Desa, identifikasi masalah sosial/bantuan bansos, dan penetapan jadwal kunjungan lanjutan.
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Instrumen Bumil (20 Butir) -->
-                        <div class="col-lg-6">
-                            <div class="border rounded-3 p-3 bg-white h-100 shadow-xs">
-                                <div class="d-flex align-items-center justify-content-between border-bottom pb-2 mb-3">
-                                    <div class="fw-bold text-dark">
-                                        <i class="bi bi-heart-pulse-fill text-danger me-1"></i> Instrumen Bumil KEK / Risiko KEK (20 Butir)
-                                    </div>
-                                    <span class="badge bg-danger">5 Bagian Evaluasi</span>
-                                </div>
-
-                                <div class="accordion accordion-flush" id="accordionBumil">
-                                    <div class="accordion-item">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed py-2 px-0 fw-semibold text-dark small" type="button" data-bs-toggle="collapse" data-bs-target="#bumil1">
-                                                1. Dukungan dan Kondisi Keluarga (Butir 1-4)
-                                            </button>
-                                        </h2>
-                                        <div id="bumil1" class="accordion-collapse collapse" data-bs-parent="#accordionBumil">
-                                            <div class="accordion-body px-0 py-2 text-muted small" style="font-size: 0.78rem;">
-                                                Penerimaan keluarga terhadap pendamping, pemahaman keluarga tentang kebutuhan nutrisi bumil, dan pencatatan kendala biaya/akses makanan.
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="accordion-item">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed py-2 px-0 fw-semibold text-dark small" type="button" data-bs-toggle="collapse" data-bs-target="#bumil2">
-                                                2. Konsumsi Telur & Makanan Bergizi (Butir 5-9)
-                                            </button>
-                                        </h2>
-                                        <div id="bumil2" class="accordion-collapse collapse" data-bs-parent="#accordionBumil">
-                                            <div class="accordion-body px-0 py-2 text-muted small" style="font-size: 0.78rem;">
-                                                Kepatuhan ibu mengonsumsi telur program Jabar Sadulur, memastikan telur tidak dialihkan ke anggota keluarga lain, variasi lauk hewani/nabati, dan penanganan mual/muntah berat.
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="accordion-item">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed py-2 px-0 fw-semibold text-dark small" type="button" data-bs-toggle="collapse" data-bs-target="#bumil3">
-                                                3. Pemeriksaan Kehamilan (ANC) & TTD (Butir 10-14)
-                                            </button>
-                                        </h2>
-                                        <div id="bumil3" class="accordion-collapse collapse" data-bs-parent="#accordionBumil">
-                                            <div class="accordion-body px-0 py-2 text-muted small" style="font-size: 0.78rem;">
-                                                Pemeriksaan rutin K1-K6 di Bidan/Puskesmas, kepatuhan minum Tablet Tambah Darah (minimal 90 tablet selama hamil), dan respon cepat terhadap tanda bahaya kehamilan.
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="accordion-item">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed py-2 px-0 fw-semibold text-dark small" type="button" data-bs-toggle="collapse" data-bs-target="#bumil4">
-                                                4. Dukungan Suami & Kebiasaan Sehat (Butir 15-17)
-                                            </button>
-                                        </h2>
-                                        <div id="bumil4" class="accordion-collapse collapse" data-bs-parent="#accordionBumil">
-                                            <div class="accordion-body px-0 py-2 text-muted small" style="font-size: 0.78rem;">
-                                                Peran suami dalam menyediakan makanan dan memberi waktu istirahat yang cukup, kebersihan air minum, dan kontak darurat persalinan.
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div class="accordion-item">
-                                        <h2 class="accordion-header">
-                                            <button class="accordion-button collapsed py-2 px-0 fw-semibold text-dark small" type="button" data-bs-toggle="collapse" data-bs-target="#bumil5">
-                                                5. Koordinasi dan Rencana Tindak Lanjut (Butir 18-20)
-                                            </button>
-                                        </h2>
-                                        <div id="bumil5" class="accordion-collapse collapse" data-bs-parent="#accordionBumil">
-                                            <div class="accordion-body px-0 py-2 text-muted small" style="font-size: 0.78rem;">
-                                                Pencatatan kendala utama ibu, koordinasi dengan Bidan Desa / Puskesmas rujukan, dan penentuan tanggal pemantauan berikutnya.
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Red Alert Warning Box -->
-                    <div class="alert alert-danger border-0 rounded-3 mt-4 mb-0 p-3">
-                        <div class="d-flex align-items-start gap-3">
-                            <i class="bi bi-bell-fill fs-4 text-danger flex-shrink-0 mt-0.5"></i>
-                            <div>
-                                <h6 class="fw-bold text-danger mb-1">Protokol Deteksi Dini Tanda Bahaya (Early Warning Red Alert)</h6>
-                                <p class="small text-danger-emphasis mb-0" style="font-size: 0.8rem;">
-                                    Bila saat pengisian daftar tilik ditemukan tanda bahaya kritis (contoh: balita demam >3 hari, muntaber dehidrasi, berat badan turun drastis, atau ibu hamil mengalami perdarahan/kaki bengkak preeklamsia), <strong>SEGERA lakukan rujukan ke Puskesmas</strong> melalui tombol "Picu Tanda Bahaya Medis" pada sistem. Bidan desa dan tim medis puskesmas akan otomatis menerima notifikasi gawat darurat.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- TAHAP 5 -->
-            <div class="card border-0 shadow-sm rounded-4 mb-4" id="tahap-5">
-                <div class="card-header bg-white border-bottom py-3 px-4 d-flex align-items-center justify-content-between">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="rounded-3 d-flex align-items-center justify-content-center text-white fw-bold shadow-sm" style="width: 44px; height: 44px; background: #059669; font-size: 1.25rem;">
-                            5
-                        </div>
-                        <div>
-                            <span class="badge bg-success bg-opacity-10 text-success fw-bold px-2 py-0.5 mb-0.5" style="font-size: 0.7rem;">TAHAP 5</span>
+                            <span class="badge bg-success bg-opacity-10 text-success fw-bold px-2 py-0.5 mb-0.5" style="font-size: 0.7rem;">TAHAP 4</span>
                             <h5 class="fw-bold text-dark mb-0 font-heading">Evaluasi Akhir & Sasaran Dinyatakan Selesai Pendampingan</h5>
                         </div>
                     </div>
@@ -1065,74 +843,12 @@
         </div>
 
         <!-- ========================================== -->
-        <!-- TAB 5: 28 BUTIR DAFTAR TILIK -->
-        <!-- ========================================== -->
-        <div class="tab-pane fade" id="tab-tilik" role="tabpanel">
-            <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
-                <div class="d-flex align-items-center gap-3 mb-3">
-                    <div class="badge rounded-circle bg-teal text-white p-3 fs-5" style="background-color: #0d9488;">4</div>
-                    <div>
-                        <h4 class="fw-bold text-dark mb-0 font-heading">Instrumen Baku Daftar Tilik Pemantauan</h4>
-                        <p class="text-muted small mb-0">28 Butir Balita Gizi Kurang & 20 Butir Ibu Hamil KEK.</p>
-                    </div>
-                </div>
-                <hr>
-                
-                <div class="row g-4">
-                    <div class="col-12">
-                        <h5 class="fw-bold text-dark mb-2">Rincian 28 Butir Instrumen Balita Gizi Kurang:</h5>
-                        <div class="row g-3">
-                            <div class="col-md-4">
-                                <div class="p-3 border rounded-3 bg-white h-100">
-                                    <div class="fw-bold text-primary small mb-1">Bagian I & II (Butir 1-9)</div>
-                                    <div class="text-muted small" style="font-size: 0.775rem;">
-                                        Kunjungan keluarga, kesediaan orang tua, ketepatan intervensi pangan, kepatuhan 2 butir telur/hari, identifikasi kendala makan anak.
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="p-3 border rounded-3 bg-white h-100">
-                                    <div class="fw-bold text-success small mb-1">Bagian III & IV (Butir 10-20)</div>
-                                    <div class="text-muted small" style="font-size: 0.775rem;">
-                                        Pola makan & frekuensi, variasi lauk hewani, penimbangan BB/TB bulanan, pengisian grafik Buku KIA, evaluasi kenaikan berat badan.
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-4">
-                                <div class="p-3 border rounded-3 bg-white h-100">
-                                    <div class="fw-bold text-warning-emphasis small mb-1">Bagian V & VI (Butir 21-28)</div>
-                                    <div class="text-muted small" style="font-size: 0.775rem;">
-                                        Pola asuh bersih sehat (CTPS, sanitasi), kelengkapan imunisasi dasar, koordinasi Puskesmas/Kader, dan kesepakatan tindak lanjut.
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="col-12 mt-4">
-                        <div class="p-3.5 bg-light rounded-3 border">
-                            <div class="d-flex align-items-center justify-content-between mb-2">
-                                <h6 class="fw-bold text-dark mb-0">Cara Mengisi Form Daftar Tilik di Aplikasi:</h6>
-                                <a href="{{ route('interventions.screening') }}" class="btn btn-sm btn-outline-success rounded-pill px-3">
-                                    Buka Halaman Peran ASN
-                                </a>
-                            </div>
-                            <p class="text-muted small mb-0">
-                                Klik tombol <strong>"Daftar Tilik"</strong> pada sasaran yang Anda dampingi di halaman Peran ASN atau Dashboard. Form modal interaktif akan terbuka dengan pilihan instrumen otomatis (Balita atau Bumil). Cukup centang jawaban "Ya/Tidak", tuliskan temuan utama, dan klik simpan.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- ========================================== -->
-        <!-- TAB 6: SELESAI PENDAMPINGAN -->
+        <!-- TAB 5: SELESAI PENDAMPINGAN -->
         <!-- ========================================== -->
         <div class="tab-pane fade" id="tab-selesai" role="tabpanel">
             <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
                 <div class="d-flex align-items-center gap-3 mb-3">
-                    <div class="badge rounded-circle bg-success text-white p-3 fs-5">5</div>
+                    <div class="badge rounded-circle bg-success text-white p-3 fs-5">4</div>
                     <div>
                         <h4 class="fw-bold text-dark mb-0 font-heading">Pernyataan Selesai Pendampingan (Graduation)</h4>
                         <p class="text-muted small mb-0">Kriteria kelulusan sasaran mandiri dan pembebasan kuota ASN.</p>
