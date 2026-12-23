@@ -57,6 +57,14 @@ class OpdAsnExportController extends Controller
             }
         } elseif ($request->filled('opd_id')) {
             $selectedOpd = Opd::find((int) $request->input('opd_id'));
+            if ($request->filled('unit_kerja_id')) {
+                $scopedUnitKerja = \App\Models\UnitKerja::find((int) $request->input('unit_kerja_id'));
+            }
+        } elseif ($request->filled('unit_kerja_id')) {
+            $scopedUnitKerja = \App\Models\UnitKerja::find((int) $request->input('unit_kerja_id'));
+            if ($scopedUnitKerja?->opd_id) {
+                $selectedOpd = Opd::find($scopedUnitKerja->opd_id);
+            }
         }
 
         $query = AsnProfile::query()

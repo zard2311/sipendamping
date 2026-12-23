@@ -145,7 +145,12 @@
                                 <td class="ps-4 fw-bold text-muted">#{{ $idx + 1 }}</td>
                                 <td>
                                     <div class="fw-bold text-dark">{{ $row['name'] }}</div>
-                                    <small class="text-muted">{{ $row['code'] }}</small>
+                                    @if(!empty($row['is_biro']))
+                                        <span class="badge bg-info bg-opacity-10 text-info border border-info-subtle rounded-pill me-1" style="font-size: 0.68rem;">Biro</span>
+                                        <small class="text-muted">{{ $row['parent_opd_name'] }}</small>
+                                    @else
+                                        <small class="text-muted">{{ $row['code'] }}</small>
+                                    @endif
                                 </td>
                                 <td class="text-center">
                                     <span class="fw-bold text-dark">{{ number_format($row['active_asn']) }}</span> / {{ number_format($row['total_asn']) }}
@@ -173,12 +178,12 @@
                                             </button>
                                             <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 small">
                                                 <li class="dropdown-header fw-bold text-success">Sudah Memilih + Sasaran</li>
-                                                <li><a class="dropdown-item" href="{{ route('opd.asn.export', ['type' => 'assigned', 'format' => 'excel', 'opd_id' => $row['id']]) }}"><i class="bi bi-file-earmark-excel-fill text-success me-2"></i> Excel (.xlsx)</a></li>
-                                                <li><a class="dropdown-item" href="{{ route('opd.asn.export', ['type' => 'assigned', 'format' => 'pdf', 'opd_id' => $row['id']]) }}"><i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i> PDF (.pdf)</a></li>
+                                                <li><a class="dropdown-item" href="{{ route('opd.asn.export', array_filter(['type' => 'assigned', 'format' => 'excel', 'opd_id' => $row['id'], 'unit_kerja_id' => $row['unit_kerja_id'] ?? null])) }}"><i class="bi bi-file-earmark-excel-fill text-success me-2"></i> Excel (.xlsx)</a></li>
+                                                <li><a class="dropdown-item" href="{{ route('opd.asn.export', array_filter(['type' => 'assigned', 'format' => 'pdf', 'opd_id' => $row['id'], 'unit_kerja_id' => $row['unit_kerja_id'] ?? null])) }}"><i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i> PDF (.pdf)</a></li>
                                                 <li><hr class="dropdown-divider"></li>
                                                 <li class="dropdown-header fw-bold text-danger">Belum Memilih Sasaran</li>
-                                                <li><a class="dropdown-item" href="{{ route('opd.asn.export', ['type' => 'unassigned', 'format' => 'excel', 'opd_id' => $row['id']]) }}"><i class="bi bi-file-earmark-excel-fill text-success me-2"></i> Excel (.xlsx)</a></li>
-                                                <li><a class="dropdown-item" href="{{ route('opd.asn.export', ['type' => 'unassigned', 'format' => 'pdf', 'opd_id' => $row['id']]) }}"><i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i> PDF (.pdf)</a></li>
+                                                <li><a class="dropdown-item" href="{{ route('opd.asn.export', array_filter(['type' => 'unassigned', 'format' => 'excel', 'opd_id' => $row['id'], 'unit_kerja_id' => $row['unit_kerja_id'] ?? null])) }}"><i class="bi bi-file-earmark-excel-fill text-success me-2"></i> Excel (.xlsx)</a></li>
+                                                <li><a class="dropdown-item" href="{{ route('opd.asn.export', array_filter(['type' => 'unassigned', 'format' => 'pdf', 'opd_id' => $row['id'], 'unit_kerja_id' => $row['unit_kerja_id'] ?? null])) }}"><i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i> PDF (.pdf)</a></li>
                                             </ul>
                                         </div>
                                     </div>

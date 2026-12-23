@@ -30,12 +30,12 @@ class OpdMonitoringController extends Controller
         $daysInMonth = $currentMonth->daysInMonth;
 
         $opds = Opd::with([
+            'asnProfiles.unitKerja',
             'asnProfiles.activeAssignments.items',
             'asnProfiles.activeAssignments.visits',
         ])->orderBy('name', 'asc')->get();
 
-        $allRows = $opds->map(function ($opd) use ($currentMonth, $daysInMonth) {
-            $profiles = $opd->asnProfiles;
+        $buildRow = function ($profiles, array $meta) use ($currentMonth, $daysInMonth) {
             $totalAsn = $profiles->count();
             $activeAsn = $profiles->filter(fn($p) => $p->activeAssignments->isNotEmpty())->count();
             $totalQuota = $profiles->sum(fn($p) => (int) ($p->quota_target ?? 1));
@@ -61,10 +61,7 @@ class OpdMonitoringController extends Controller
                 ? 'optimal'
                 : ($participationPct > 0 ? 'berjalan' : 'belum');
 
-            return [
-                'id' => $opd->id,
-                'code' => $opd->code,
-                'name' => $opd->name,
+            return array_merge($meta, [
                 'total_asn' => $totalAsn,
                 'active_asn' => $activeAsn,
                 'total_quota' => $totalQuota,
@@ -76,20 +73,76 @@ class OpdMonitoringController extends Controller
                 'participation_pct' => $participationPct,
                 'quota_pct' => $quotaPct,
                 'status' => $status,
-            ];
-        })->sortByDesc('participation_pct')->values();
+            ]);
+        };
 
+        $opdLevelRows = collect();
+        $biroRows = collect();
+
+        foreach ($opds as $opd) {
+            $profiles = $opd->asnProfiles;
+            $opdLevelRows->push($buildRow($profiles, [
+                'id' => $opd->id,
+                'unit_kerja_id' => null,
+                'is_biro' => false,
+                'parent_opd_name' => null,
+                'code' => $opd->code,
+                'name' => $opd->name,
+            ]));
+
+            // Tampilkan juga rincian masing-masing Biro di bawah Sekretariat Daerah
+            if (str_contains(strtoupper($opd->name), 'SEKRETARIAT DAERAH')) {
+                $groupedByBiro = $profiles
+                    ->filter(fn($p) => $p->unitKerja && str_contains(strtoupper($p->unitKerja->name), 'BIRO'))
+                    ->groupBy('unit_kerja_id');
+
+                foreach ($groupedByBiro as $ukId => $biroProfiles) {
+                    $ukName = $biroProfiles->first()->unitKerja->name;
+                    $biroRows->push($buildRow($biroProfiles, [
+                        'id' => $opd->id,
+                        'unit_kerja_id' => (int) $ukId,
+                        'is_biro' => true,
+                        'parent_opd_name' => $opd->name,
+                        'code' => $opd->code . ' · BIRO',
+                        'name' => $ukName,
+                    ]));
+                }
+            }
+        }
+
+        $allRows = $opdLevelRows->concat($biroRows)
+            ->sort(function ($a, $b) {
+                if ($b['participation_pct'] !== $a['participation_pct']) {
+                    return $b['participation_pct'] <=> $a['participation_pct'];
+                }
+                $group = function ($row) {
+                    $n = strtoupper($row['name']);
+                    if ($row['is_biro']) return 3;
+                    if (str_contains($n, 'DINAS')) return 1;
+                    if (str_contains($n, 'BADAN')) return 2;
+                    return 4;
+                };
+                $ga = $group($a);
+                $gb = $group($b);
+                if ($ga !== $gb) {
+                    return $ga <=> $gb;
+                }
+                return strcmp(strtoupper($a['name']), strtoupper($b['name']));
+            })
+            ->values();
+
+        // KPI global dihitung dari level OPD induk agar tidak double-count dengan rincian Biro
         $kpis = [
-            'total_opd' => $allRows->count(),
-            'opd_optimal' => $allRows->where('status', 'optimal')->count(),
-            'total_asn' => $allRows->sum('total_asn'),
-            'active_asn' => $allRows->sum('active_asn'),
-            'total_targets' => $allRows->sum('total_targets'),
-            'total_egg_realization' => $allRows->sum('egg_realization'),
+            'total_opd' => $opdLevelRows->count(),
+            'opd_optimal' => $opdLevelRows->where('status', 'optimal')->count(),
+            'total_asn' => $opdLevelRows->sum('total_asn'),
+            'active_asn' => $opdLevelRows->sum('active_asn'),
+            'total_targets' => $opdLevelRows->sum('total_targets'),
+            'total_egg_realization' => $opdLevelRows->sum('egg_realization'),
         ];
 
         $filtered = $allRows->filter(function ($row) use ($search, $statusFilter) {
-            if ($search !== '' && !str_contains(strtolower($row['name'] . ' ' . $row['code']), strtolower($search))) {
+            if ($search !== '' && !str_contains(strtolower($row['name'] . ' ' . $row['code'] . ' ' . ($row['parent_opd_name'] ?? '')), strtolower($search))) {
                 return false;
             }
             if ($statusFilter !== '' && $row['status'] !== $statusFilter) {
