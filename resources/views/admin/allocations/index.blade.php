@@ -22,14 +22,6 @@
         </p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram())
-            <form action="{{ route('allocations.reset-all') }}" method="POST" onsubmit="return confirm('PERINGATAN: Apakah Anda yakin ingin mereset seluruh sasaran dampingan ASN? Semua ASN akan berstatus belum memilih sasaran.');" class="d-inline">
-                @csrf
-                <button type="submit" class="btn btn-outline-danger rounded-pill px-3 btn-sm fw-semibold" title="Reset seluruh sasaran dampingan ASN">
-                    <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Seluruh Sasaran ASN
-                </button>
-            </form>
-        @endif
         <a href="{{ route('panduan.pendampingan') }}" class="btn btn-outline-success rounded-pill px-3 btn-sm fw-semibold">
             <i class="bi bi-journal-check me-1"></i> SOP & Alur Pendampingan
         </a>

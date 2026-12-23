@@ -88,7 +88,6 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/alokasi-wilayah', [AllocationController::class, 'index'])->name('allocations.index');
     Route::get('/alokasi-wilayah/export-unassigned', [AllocationController::class, 'exportUnassigned'])->name('allocations.export-unassigned');
     Route::post('/alokasi-wilayah/manual', [AllocationController::class, 'manualAssign'])->name('allocations.manual-assign');
-    Route::post('/alokasi-wilayah/reset-all', [AllocationController::class, 'resetAllAssignments'])->name('allocations.reset-all');
     Route::post('/alokasi-wilayah/{assignmentId}/release', [AllocationController::class, 'releaseAssignment'])->name('allocations.release');
     Route::post('/alokasi-wilayah/{assignmentId}/extend', [AllocationController::class, 'extendAssignment'])->name('allocations.extend');
     Route::post('/alokasi-wilayah/{assignmentId}/complete', [AllocationController::class, 'completeAssignment'])->name('allocations.complete');
