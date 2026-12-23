@@ -150,6 +150,101 @@ class MasterAdminController extends Controller
     }
 
     /**
+     * Perbarui / Edit Data Pegawai ASN & Kuota (Admin Program & Super Admin)
+     */
+    public function updateAsn(Request $request, User $user)
+    {
+        if ($user->role !== 'asn_pendamping') {
+            return redirect()->back()->with('error', 'Hanya akun pegawai ASN yang dapat diedit melalui menu Kelola ASN.');
+        }
+
+        $profile = $user->asnProfile;
+        $profileId = $profile?->id ?? 0;
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'nip' => 'required|string|max:30|unique:asn_profiles,nip,' . $profileId,
+            'email' => 'required|email|max:255|unique:users,email,' . $user->id,
+            'phone_number' => 'nullable|string|max:30',
+            'jabatan_id' => 'required|exists:jabatans,id',
+            'opd_id' => 'required|exists:opds,id',
+            'unit_kerja_name' => 'nullable|string|max:255',
+            'rank_group' => 'nullable|string|max:100',
+            'quota_target' => 'nullable|integer|min:1|max:50',
+            'domicile_address' => 'nullable|string|max:500',
+            'is_active' => 'required|in:0,1',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            $user->update([
+                'name' => trim($validated['name']),
+                'email' => trim($validated['email']),
+                'phone_number' => $validated['phone_number'] ?? $user->phone_number,
+                'is_active' => (bool) ((int) $validated['is_active']),
+            ]);
+
+            $jabatan = Jabatan::findOrFail($validated['jabatan_id']);
+            $quota = !empty($validated['quota_target'])
+                ? (int) $validated['quota_target']
+                : (int) ($jabatan->default_quota ?? 1);
+
+            $unitKerjaId = $profile?->unit_kerja_id;
+            $unitName = trim((string) ($validated['unit_kerja_name'] ?? ''));
+            if ($unitName !== '') {
+                $unit = UnitKerja::firstOrCreate([
+                    'opd_id' => $validated['opd_id'],
+                    'name' => $unitName,
+                ]);
+                $unitKerjaId = $unit->id;
+            } elseif ($profile && (int) $profile->opd_id !== (int) $validated['opd_id']) {
+                $unitKerjaId = null;
+            }
+
+            if ($profile) {
+                $profile->update([
+                    'nip' => trim($validated['nip']),
+                    'name' => trim($validated['name']),
+                    'jabatan_id' => $validated['jabatan_id'],
+                    'rank_group' => $validated['rank_group'] ?? $profile->rank_group,
+                    'opd_id' => $validated['opd_id'],
+                    'unit_kerja_id' => $unitKerjaId,
+                    'quota_target' => $quota,
+                    'domicile_address' => $validated['domicile_address'] ?? $profile->domicile_address,
+                ]);
+            } else {
+                AsnProfile::create([
+                    'user_id' => $user->id,
+                    'nip' => trim($validated['nip']),
+                    'name' => trim($validated['name']),
+                    'jabatan_id' => $validated['jabatan_id'],
+                    'rank_group' => $validated['rank_group'] ?? '-',
+                    'opd_id' => $validated['opd_id'],
+                    'unit_kerja_id' => $unitKerjaId,
+                    'quota_target' => $quota,
+                    'status_asn' => 'pns',
+                    'domicile_address' => $validated['domicile_address'] ?? '-',
+                ]);
+            }
+
+            AuditLog::create([
+                'user_id' => auth()->id(),
+                'action' => 'UPDATE_ASN',
+                'module' => 'Administrasi ASN',
+                'description' => "Memperbarui data ASN: {$validated['name']} (NIP: {$validated['nip']}, Jabatan: {$jabatan->name}, Kuota: {$quota})",
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+
+            DB::commit();
+            return redirect()->back()->with('status', "Data pegawai ASN {$validated['name']} berhasil diperbarui.");
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return redirect()->back()->with('error', 'Gagal memperbarui data ASN: ' . $e->getMessage());
+        }
+    }
+
+    /**
      * Master Parameter & Intervensi
      */
     public function masterParameter()
