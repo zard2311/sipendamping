@@ -443,7 +443,8 @@ function previewFotoKunjunganModal(input) {
                         <label class="form-label small fw-bold"><i class="bi bi-truck me-1 text-primary"></i> Konfirmasi Pengiriman Telur</label>
                         <select name="delivery_method" class="form-select" required>
                             <option value="diantar_langsung">🛵 1. Diantar langsung ke sasaran</option>
-                            <option value="melalui_kader">👥 2. Dikirim melalui kader</option>
+                            <option value="melalui_kader">👥 2. Melalui kader posyandu</option>
+                            <option value="kemitraan_umkm">🏪 3. Melalui kemitraan dengan UMKM lokal (warung setempat)</option>
                         </select>
                     </div>
                     <div class="mb-2">

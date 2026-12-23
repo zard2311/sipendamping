@@ -80,7 +80,8 @@
                         <label class="form-label small fw-bold"><i class="bi bi-truck me-1 text-primary"></i> Konfirmasi Pengiriman Telur</label>
                         <select name="delivery_method" class="form-select" required>
                             <option value="diantar_langsung">🛵 1. Diantar langsung ke sasaran</option>
-                            <option value="melalui_kader">👥 2. Dikirim melalui kader</option>
+                            <option value="melalui_kader">👥 2. Melalui kader posyandu</option>
+                            <option value="kemitraan_umkm">🏪 3. Melalui kemitraan dengan UMKM lokal (warung setempat)</option>
                         </select>
                     </div>
 
@@ -229,7 +230,11 @@
                             <div>
                                 @if($dist->delivery_method === 'melalui_kader')
                                     <span class="badge bg-info bg-opacity-10 text-info border border-info-subtle px-2 py-1 rounded-pill" style="font-size: 0.775rem;">
-                                        <i class="bi bi-people-fill me-1"></i> Melalui Kader
+                                        <i class="bi bi-people-fill me-1"></i> Melalui Kader Posyandu
+                                    </span>
+                                @elseif($dist->delivery_method === 'kemitraan_umkm')
+                                    <span class="badge bg-warning bg-opacity-15 text-dark border border-warning-subtle px-2 py-1 rounded-pill" style="font-size: 0.775rem;">
+                                        <i class="bi bi-shop me-1 text-warning"></i> Kemitraan UMKM Lokal
                                     </span>
                                 @else
                                     <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle px-2 py-1 rounded-pill" style="font-size: 0.775rem;">
@@ -326,7 +331,8 @@
                     <label class="form-label small fw-bold"><i class="bi bi-truck me-1 text-primary"></i> Konfirmasi Pengiriman Telur</label>
                     <select name="delivery_method" id="editTelurMethod" class="form-select" required>
                         <option value="diantar_langsung">🛵 1. Diantar langsung ke sasaran</option>
-                        <option value="melalui_kader">👥 2. Dikirim melalui kader</option>
+                        <option value="melalui_kader">👥 2. Melalui kader posyandu</option>
+                        <option value="kemitraan_umkm">🏪 3. Melalui kemitraan dengan UMKM lokal (warung setempat)</option>
                     </select>
                 </div>
 

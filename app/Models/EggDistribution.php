@@ -34,7 +34,8 @@ class EggDistribution extends Model
     public function getDeliveryMethodLabelAttribute(): string
     {
         return match ($this->delivery_method) {
-            'melalui_kader' => 'Dikirim melalui kader',
+            'melalui_kader' => 'Melalui kader posyandu',
+            'kemitraan_umkm' => 'Melalui kemitraan dengan UMKM lokal (warung setempat)',
             default => 'Diantar langsung ke sasaran',
         };
     }
