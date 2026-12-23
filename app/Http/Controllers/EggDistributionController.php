@@ -57,22 +57,24 @@ class EggDistributionController extends Controller
             $userOpdId = $user->asnProfile?->opd_id;
             $activeAssignments = Assignment::where('status', 'active')
                 ->whereHas('asnProfile', fn($ap) => $ap->where('opd_id', $userOpdId))
-                ->with(['items.child.member', 'family.village', 'eggDistributions'])
+                ->with(['items.child.member', 'items.pregnantMother.member', 'family.village', 'eggDistributions'])
                 ->get();
         } elseif ($user->isAsnPendamping() && $user->asnProfile) {
             $activeAssignments = Assignment::where('asn_profile_id', $user->asnProfile->id)
                 ->where('status', 'active')
-                ->with(['items.child.member', 'family.village', 'eggDistributions'])
+                ->with(['items.child.member', 'items.pregnantMother.member', 'family.village', 'eggDistributions'])
                 ->get();
         } else {
             $activeAssignments = Assignment::where('status', 'active')
-                ->with(['items.child.member', 'family.village', 'eggDistributions'])
+                ->with(['items.child.member', 'items.pregnantMother.member', 'family.village', 'eggDistributions'])
                 ->get();
         }
 
         $totalChildren = $activeAssignments->flatMap->items->where('target_type', 'child')->count();
+        $totalBumil = $activeAssignments->flatMap->items->where('target_type', 'pregnant_mother')->count();
+        $totalTargets = $totalChildren + $totalBumil;
         $daysInMonth = Carbon::now()->daysInMonth;
-        $targetMonthly = $totalChildren * 2 * $daysInMonth;
+        $targetMonthly = $totalTargets * 2 * $daysInMonth;
         
         $realizationMonthly = $query->sum('quantity_given');
         $complianceRate = $targetMonthly > 0 ? round(($realizationMonthly / $targetMonthly) * 100, 1) : 0;
@@ -85,7 +87,7 @@ class EggDistributionController extends Controller
         });
 
         return view('eggs.index', compact(
-            'distributions', 'activeAssignments', 'totalChildren',
+            'distributions', 'activeAssignments', 'totalChildren', 'totalBumil', 'totalTargets',
             'targetMonthly', 'realizationMonthly', 'complianceRate',
             'deficitAssignments', 'totalEggDeficit'
         ));

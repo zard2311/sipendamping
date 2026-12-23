@@ -84,10 +84,21 @@
     <div class="card card-custom border-0 shadow-sm mb-4">
         <div class="card-body p-4">
             <form method="GET" action="{{ route('jpt.monitoring.index') }}" class="row g-3">
-                <div class="col-md-3">
-                    <input type="text" name="search" class="form-control bg-light border-0" placeholder="Cari Nama, NIP, atau OPD..." value="{{ $search }}">
+                <div class="col-md-2">
+                    <input type="text" name="search" class="form-control bg-light border-0" placeholder="Cari Nama, NIP, OPD, Biro..." value="{{ $search }}">
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
+                    <select name="category" class="form-select bg-light border-0">
+                        <option value="">-- Semua Kategori JPT --</option>
+                        <option value="sekda" {{ ($categoryFilter ?? '') === 'sekda' ? 'selected' : '' }}>Sekretaris Daerah</option>
+                        <option value="kepala_dinas" {{ ($categoryFilter ?? '') === 'kepala_dinas' ? 'selected' : '' }}>Kepala Dinas / OPD</option>
+                        <option value="kepala_badan" {{ ($categoryFilter ?? '') === 'kepala_badan' ? 'selected' : '' }}>Kepala Badan</option>
+                        <option value="kepala_biro" {{ ($categoryFilter ?? '') === 'kepala_biro' ? 'selected' : '' }}>Kepala Biro</option>
+                        <option value="asisten_staf_ahli" {{ ($categoryFilter ?? '') === 'asisten_staf_ahli' ? 'selected' : '' }}>Asisten &amp; Staf Ahli</option>
+                        <option value="kepala_opd_lainnya" {{ ($categoryFilter ?? '') === 'kepala_opd_lainnya' ? 'selected' : '' }}>Inspektorat / Satpol PP / RSUD / Setwan</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
                     <select name="opd_id" class="form-select bg-light border-0">
                         <option value="">-- Semua OPD --</option>
                         @foreach($opds as $o)
@@ -112,7 +123,7 @@
                 </div>
                 <div class="col-md-2 d-flex gap-2">
                     <button type="submit" class="btn btn-primary rounded-pill w-100"><i class="bi bi-filter me-1"></i> Filter</button>
-                    @if($search || $opdId || $statusFilter || $deficitFilter)
+                    @if($search || $opdId || ($categoryFilter ?? '') || $statusFilter || $deficitFilter)
                         <a href="{{ route('jpt.monitoring.index') }}" class="btn btn-outline-secondary rounded-pill"><i class="bi bi-arrow-counterclockwise"></i></a>
                     @endif
                 </div>
@@ -127,8 +138,9 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead class="bg-light text-muted small text-uppercase">
                         <tr>
-                            <th class="ps-4">Pejabat JPT & NIP</th>
-                            <th>Perangkat Daerah (OPD)</th>
+                            <th class="text-center ps-3" style="width: 55px;">No</th>
+                            <th>Pejabat JPT &amp; NIP</th>
+                            <th>Perangkat Daerah (OPD) / Biro</th>
                             <th class="text-center">Kuota / Aktif</th>
                             <th style="width: 170px;">Progres JPT</th>
                             <th class="text-center">Telur (Bulan Ini)</th>
@@ -139,12 +151,21 @@
                     <tbody>
                         @forelse($rows as $idx => $row)
                             <tr>
-                                <td class="ps-4">
+                                <td class="text-center ps-3 fw-bold text-muted">{{ $idx + 1 }}</td>
+                                <td>
                                     <div class="fw-bold text-dark">{{ $row['name'] }}</div>
-                                    <small class="text-muted">NIP: {{ $row['nip'] }} &bull; {{ $row['jabatan'] }}</small>
+                                    <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                                        <span class="badge {{ $row['jpt_badge_class'] }} rounded-pill" style="font-size: 0.72rem;">{{ $row['jpt_category_label'] }}</span>
+                                        <small class="text-muted">NIP: {{ $row['nip'] }}</small>
+                                    </div>
                                 </td>
                                 <td>
-                                    <div class="fw-semibold text-dark">{{ $row['opd_name'] }}</div>
+                                    @if(!empty($row['unit_kerja_name']))
+                                        <div class="fw-bold text-dark">{{ $row['unit_kerja_name'] }}</div>
+                                        <small class="text-muted">{{ $row['opd_name'] }}</small>
+                                    @else
+                                        <div class="fw-semibold text-dark">{{ $row['opd_name'] }}</div>
+                                    @endif
                                 </td>
                                 <td class="text-center">
                                     <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-1 rounded-pill fw-bold">
@@ -168,7 +189,7 @@
                                     @endif
                                 </td>
                                 <td class="text-center">
-                                    <div class="fw-semibold">{{ $row['opd_active_asn'] }} / {{ $row['opd_total_asn'] }} ASN</div>
+                                    <div class="fw-semibold">{{ $row['opd_active_asn'] }} / {{ $row['opd_total_asn'] }} ASN <span class="badge bg-light text-muted border fw-normal" style="font-size: 0.68rem;">{{ $row['staff_scope_label'] ?? 'OPD' }}</span></div>
                                     <small class="text-muted">({{ $row['opd_participation_pct'] }}%)</small>
                                 </td>
                                 <td class="text-center pe-4">
@@ -179,7 +200,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="text-center py-5 text-muted">Tidak ada data pejabat JPT sesuai filter.</td>
+                                <td colspan="8" class="text-center py-5 text-muted">Tidak ada data pejabat JPT sesuai filter.</td>
                             </tr>
                         @endforelse
                     </tbody>

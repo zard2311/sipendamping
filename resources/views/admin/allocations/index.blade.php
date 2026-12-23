@@ -169,9 +169,19 @@
     <div class="tab-pane fade {{ $activeTab === 'assigned' ? 'show active' : '' }}" id="content-rekap-asn" role="tabpanel">
         <!-- Form Filter & Pencarian Lengkap (Poin 2 Rapat) -->
         <div class="card card-custom p-4 mb-4 shadow-sm border-0">
-            <h6 class="fw-bold text-dark mb-3">
-                <i class="bi bi-search text-primary me-2"></i> Pencarian Rekap ASN & Sasaran Dampingan
-            </h6>
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h6 class="fw-bold text-dark m-0">
+                    <i class="bi bi-search text-primary me-2"></i> Pencarian Rekap ASN &amp; Sasaran Dampingan
+                </h6>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'assigned', 'format' => 'excel'], request()->only(['opd_id', 'search_nip', 'search_opd', 'search_sasaran']))) }}" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+                        <i class="bi bi-file-earmark-excel-fill me-1"></i> Download Excel (.xlsx)
+                    </a>
+                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'assigned', 'format' => 'pdf'], request()->only(['opd_id', 'search_nip', 'search_opd', 'search_sasaran']))) }}" class="btn btn-danger btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+                        <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF
+                    </a>
+                </div>
+            </div>
             <form method="GET" action="{{ route('allocations.index') }}">
                 <div class="row g-3">
                     <div class="col-md-3">
@@ -358,9 +368,14 @@
                         @endif
                     </small>
                 </div>
-                <a href="{{ route('allocations.export-unassigned', request()->query()) }}" class="btn btn-outline-success btn-sm rounded-pill px-3 fw-bold">
-                    <i class="bi bi-file-earmark-spreadsheet me-1"></i> Unduh Data Excel / CSV
-                </a>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'unassigned', 'format' => 'excel'], request()->only(['opd_id', 'unassigned_nip', 'unassigned_opd', 'unassigned_name']))) }}" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+                        <i class="bi bi-file-earmark-excel-fill me-1"></i> Download Excel (.xlsx)
+                    </a>
+                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'unassigned', 'format' => 'pdf'], request()->only(['opd_id', 'unassigned_nip', 'unassigned_opd', 'unassigned_name']))) }}" class="btn btn-danger btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+                        <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF
+                    </a>
+                </div>
             </div>
             <form method="GET" action="{{ route('allocations.index') }}">
                 <input type="hidden" name="tab" value="unassigned">

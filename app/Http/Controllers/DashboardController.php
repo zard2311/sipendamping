@@ -116,15 +116,30 @@ class DashboardController extends Controller
 
         $selectedOpd = Opd::withCount('asnProfiles')->find($opdId);
 
-        // Statistik Terfilter Khusus OPD Tersebut
-        $opdAsnQuery = AsnProfile::where('opd_id', $opdId);
+        // Jika JPT (non-Sekda) memimpin UOBK (Rumah Sakit) atau Biro, batasi staf pada unit_kerja_id miliknya
+        $scopedUnitKerjaId = null;
+        if (!$user->isSekda() && !$user->isSuperAdmin() && !$user->isAdminProgram() && $user->asnProfile?->unit_kerja_id) {
+            $unitUpper = strtoupper((string) ($user->asnProfile->unitKerja?->name ?? ''));
+            if (str_contains($unitUpper, 'UNIT ORGANISASI BERSIFAT KHUSUS') || str_contains($unitUpper, 'UOBK') || str_contains($unitUpper, 'RUMAH SAKIT') || str_contains($unitUpper, 'BIRO')) {
+                $scopedUnitKerjaId = $user->asnProfile->unit_kerja_id;
+            }
+        }
+
+        // Statistik Terfilter Khusus OPD / UOBK / Biro Tersebut
+        $opdAsnQuery = AsnProfile::where('opd_id', $opdId)
+            ->when($scopedUnitKerjaId, fn($q) => $q->where('unit_kerja_id', $scopedUnitKerjaId));
         $totalAsnInOpd = (clone $opdAsnQuery)->count();
         $asnWithTargetCount = (clone $opdAsnQuery)->whereHas('activeAssignments')->count();
         $rawParticipation = $totalAsnInOpd > 0 ? ($asnWithTargetCount / $totalAsnInOpd) * 100 : 0;
         $participationRate = ($rawParticipation > 0 && $rawParticipation < 1) ? round($rawParticipation, 2) : round($rawParticipation, 1);
 
-        // Sasaran Dampingan OPD ini
-        $opdAssignmentIds = Assignment::whereHas('asnProfile', fn($q) => $q->where('opd_id', $opdId))
+        // Sasaran Dampingan OPD / UOBK / Biro ini
+        $opdAssignmentIds = Assignment::whereHas('asnProfile', function ($q) use ($opdId, $scopedUnitKerjaId) {
+                $q->where('opd_id', $opdId);
+                if ($scopedUnitKerjaId) {
+                    $q->where('unit_kerja_id', $scopedUnitKerjaId);
+                }
+            })
             ->where('status', 'active')
             ->pluck('id');
 
@@ -145,11 +160,12 @@ class DashboardController extends Controller
         $totalTilikOpd = ChecklistAssessment::whereIn('assignment_id', $opdAssignmentIds)->count();
         $totalVisitsOpd = \App\Models\Visit::whereIn('assignment_id', $opdAssignmentIds)->count();
 
-        // Filter Pencarian Pegawai ASN di Dinas Ini
+        // Filter Pencarian Pegawai ASN di Dinas / UOBK / Biro Ini
         $searchAsn = trim($request->query('search_asn', ''));
         $statusFilter = $request->query('status_filter', '');
 
-        $asnListQuery = AsnProfile::where('opd_id', $opdId);
+        $asnListQuery = AsnProfile::where('opd_id', $opdId)
+            ->when($scopedUnitKerjaId, fn($q) => $q->where('unit_kerja_id', $scopedUnitKerjaId));
         if ($searchAsn !== '') {
             $asnListQuery->where(function ($q) use ($searchAsn) {
                 $q->where('name', 'like', "%{$searchAsn}%")

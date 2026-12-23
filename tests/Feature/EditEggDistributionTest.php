@@ -190,4 +190,80 @@ class EditEggDistributionTest extends TestCase
         $this->eggDistribution->refresh();
         $this->assertSame(14, (int) $this->eggDistribution->quantity_given);
     }
+
+    public function test_eggs_form_dropdown_lists_both_balita_and_bumil_kek_and_saves_bumil_egg_distribution(): void
+    {
+        $ownerProfile = $this->ownerAsn->asnProfile;
+        $village = Village::first();
+
+        $bumilFamily = Family::create([
+            'family_card_number' => '3273010101010089',
+            'head_of_family_name' => 'Suami Bumil Contoh',
+            'address' => 'Jl. Dago No. 89',
+            'village_id' => $village->id,
+            'economic_status' => 'desil_1',
+            'is_poor_family' => true,
+            'bpjs_status' => 'pbi_apbn',
+        ]);
+
+        $bumilMember = FamilyMember::create([
+            'family_id' => $bumilFamily->id,
+            'nik' => '3273015203960089',
+            'name' => 'Ibu Hamil Contoh',
+            'relationship_status' => 'ibu',
+            'gender' => 'P',
+            'birth_date' => '1996-03-12',
+        ]);
+
+        $bumil = \App\Models\PregnantMother::create([
+            'family_member_id' => $bumilMember->id,
+            'gestational_age_weeks_init' => 16,
+            'initial_lila' => 21.5,
+            'initial_hb' => 10.5,
+            'is_kek_indicator' => true,
+            'is_anemia_indicator' => true,
+            'hpht' => now()->subWeeks(16)->toDateString(),
+            'hpl' => now()->addWeeks(24)->toDateString(),
+        ]);
+
+        $bumilAssign = Assignment::create([
+            'asn_profile_id' => $ownerProfile->id,
+            'family_id' => $bumilFamily->id,
+            'start_date' => now()->startOfMonth()->toDateString(),
+            'end_date' => now()->addDays(90)->toDateString(),
+            'status' => 'active',
+        ]);
+
+        AssignmentItem::create([
+            'assignment_id' => $bumilAssign->id,
+            'target_type' => 'pregnant_mother',
+            'pregnant_mother_id' => $bumil->id,
+        ]);
+
+        // Dropdown di /telur harus menampilkan Balita DAN Ibu Hamil KEK
+        $this->actingAs($this->ownerAsn)
+            ->get(route('eggs.index'))
+            ->assertStatus(200)
+            ->assertSee('Balita Contoh')
+            ->assertSee('Ibu Hamil Contoh')
+            ->assertSee('bumil_' . $bumil->id);
+
+        // Simpan distribusi telur untuk Ibu Hamil KEK
+        $this->actingAs($this->ownerAsn)
+            ->post(route('eggs.store'), [
+                'assignment_id' => $bumilAssign->id,
+                'pregnant_mother_id' => $bumil->id,
+                'distribution_date' => now()->toDateString(),
+                'quantity_given' => 14,
+                'delivery_method' => 'diantar_langsung',
+                'notes' => 'Telur rutin Bumil KEK',
+            ])
+            ->assertRedirect(route('eggs.index'));
+
+        $this->assertDatabaseHas('egg_distributions', [
+            'assignment_id' => $bumilAssign->id,
+            'pregnant_mother_id' => $bumil->id,
+            'quantity_given' => 14,
+        ]);
+    }
 }

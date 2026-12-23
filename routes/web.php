@@ -41,6 +41,12 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/monitoring-opd', [\App\Http\Controllers\OpdMonitoringController::class, 'index'])->name('opd.monitoring.index');
     Route::get('/monitoring-opd/export', [\App\Http\Controllers\OpdMonitoringController::class, 'exportCsv'])->name('opd.monitoring.export');
 
+    // Ekspor Rekap Pegawai ASN Dinas (Sudah Memilih + Daftar Sasaran & Belum Memilih) — Excel (.xlsx) & PDF
+    Route::get('/ekspor/rekap-asn-dinas/{type}/{format}', [\App\Http\Controllers\OpdAsnExportController::class, 'export'])
+        ->whereIn('type', ['assigned', 'unassigned'])
+        ->whereIn('format', ['excel', 'pdf'])
+        ->name('opd.asn.export');
+
     // Report Summary Pendampingan ASN (PDF & Word .docx)
     Route::get('/laporan-pendampingan', [\App\Http\Controllers\AsnReportController::class, 'index'])->name('reports.asn.index');
     Route::get('/laporan-pendampingan/pdf', [\App\Http\Controllers\AsnReportController::class, 'downloadPdf'])->name('reports.asn.pdf');
