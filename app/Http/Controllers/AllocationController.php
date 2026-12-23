@@ -62,8 +62,15 @@ class AllocationController extends Controller
             $asnPickedQuery->where('name', 'like', "%{$name}%");
         }
 
-        // Filter Dinas / OPD
-        if ($request->filled('search_opd')) {
+        // Filter Dinas / Badan / Biro (dropdown terstruktur)
+        if ($request->filled('opd_filter')) {
+            $opdFilter = trim((string) $request->input('opd_filter'));
+            if (str_starts_with($opdFilter, 'opd:')) {
+                $asnPickedQuery->where('opd_id', (int) substr($opdFilter, 4));
+            } elseif (str_starts_with($opdFilter, 'biro:')) {
+                $asnPickedQuery->where('unit_kerja_id', (int) substr($opdFilter, 5));
+            }
+        } elseif ($request->filled('search_opd')) {
             $opdSearch = trim($request->search_opd);
             $asnPickedQuery->where(function ($q) use ($opdSearch) {
                 $q->whereHas('opd', function ($opd) use ($opdSearch) {
@@ -127,8 +134,15 @@ class AllocationController extends Controller
             $asnUnassignedQuery->where('name', 'like', "%{$name}%");
         }
 
-        // Filter Dinas / OPD (Unassigned)
-        if ($request->filled('unassigned_opd')) {
+        // Filter Dinas / Badan / Biro (Unassigned)
+        if ($request->filled('unassigned_opd_filter')) {
+            $opdFilter = trim((string) $request->input('unassigned_opd_filter'));
+            if (str_starts_with($opdFilter, 'opd:')) {
+                $asnUnassignedQuery->where('opd_id', (int) substr($opdFilter, 4));
+            } elseif (str_starts_with($opdFilter, 'biro:')) {
+                $asnUnassignedQuery->where('unit_kerja_id', (int) substr($opdFilter, 5));
+            }
+        } elseif ($request->filled('unassigned_opd')) {
             $opdSearch = trim($request->unassigned_opd);
             $asnUnassignedQuery->where(function ($q) use ($opdSearch) {
                 $q->whereHas('opd', function ($opd) use ($opdSearch) {
@@ -361,14 +375,27 @@ class AllocationController extends Controller
         if ($user->isAsnPendamping()) {
             $allOpds = collect();
             $allJabatans = collect();
+            $opdGroups = ['dinas' => collect(), 'badan' => collect(), 'biro' => collect(), 'lainnya' => collect()];
         } else {
             $allOpds = Opd::orderBy('name', 'asc')->get();
             $allJabatans = Jabatan::orderBy('id', 'asc')->get();
+
+            $biroUnits = \App\Models\UnitKerja::whereHas('opd', fn($q) => $q->where('name', 'like', '%SEKRETARIAT DAERAH%'))
+                ->where('name', 'like', '%BIRO%')
+                ->orderBy('name', 'asc')
+                ->get();
+
+            $opdGroups = [
+                'dinas' => $allOpds->filter(fn($o) => str_contains(strtoupper($o->name), 'DINAS'))->values(),
+                'badan' => $allOpds->filter(fn($o) => str_contains(strtoupper($o->name), 'BADAN'))->values(),
+                'biro' => $biroUnits,
+                'lainnya' => $allOpds->filter(fn($o) => !str_contains(strtoupper($o->name), 'DINAS') && !str_contains(strtoupper($o->name), 'BADAN'))->values(),
+            ];
         }
 
         return view('admin.allocations.index', compact(
             'asnList', 'selectedAsn', 'recommendations', 'asnWithAssignments',
-            'asnWithoutAssignments', 'allOpds', 'allJabatans',
+            'asnWithoutAssignments', 'allOpds', 'allJabatans', 'opdGroups',
             'totalAssigned', 'totalUnassigned', 'totalAsn', 'activeTab',
             'allDistricts', 'isSearchingSasaran',
             'searchName', 'searchAddress', 'searchPuskesmas', 'searchKelurahan', 'searchKecamatan', 'searchDistrict',

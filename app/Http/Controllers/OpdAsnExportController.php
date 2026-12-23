@@ -55,6 +55,16 @@ class OpdAsnExportController extends Controller
                     $scopedUnitKerja = $user->asnProfile->unitKerja;
                 }
             }
+        } elseif ($request->filled('opd_filter') || $request->filled('unassigned_opd_filter')) {
+            $opdFilter = trim((string) ($request->input('opd_filter') ?? $request->input('unassigned_opd_filter')));
+            if (str_starts_with($opdFilter, 'opd:')) {
+                $selectedOpd = Opd::find((int) substr($opdFilter, 4));
+            } elseif (str_starts_with($opdFilter, 'biro:')) {
+                $scopedUnitKerja = \App\Models\UnitKerja::find((int) substr($opdFilter, 5));
+                if ($scopedUnitKerja?->opd_id) {
+                    $selectedOpd = Opd::find($scopedUnitKerja->opd_id);
+                }
+            }
         } elseif ($request->filled('opd_id')) {
             $selectedOpd = Opd::find((int) $request->input('opd_id'));
             if ($request->filled('unit_kerja_id')) {

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Alokasi Wilayah Domisili & Rekap ASN Memilih Sasaran - SIPENDAMPING')
+@section('title', 'Report ASN Pendamping - SIPENDAMPING')
 
 @section('content')
 <div class="mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -10,14 +10,14 @@
             @if(Auth::user()->isAsnPendamping())
                 Pilih Sasaran Dampingan
             @else
-                Alokasi Wilayah Domisili & Pemilihan Sasaran
+                Report ASN Pendamping
             @endif
         </h3>
         <p class="text-muted small m-0">
             @if(Auth::user()->isAsnPendamping())
                 Pilih sasaran keluarga balita gizi kurang atau ibu hamil KEK terdekat dari tempat tinggal Anda sesuai kuota jabatan.
             @else
-                Rekapitulasi ASN yang telah memilih sasaran dampingan serta fitur pemilihan sasaran terdekat berbasis aturan kuota jabatan.
+                Rekapitulasi &amp; unduh laporan (Excel / PDF) ASN yang sudah memilih maupun belum memilih sasaran berdasarkan Perangkat Daerah, Badan, dan Biro.
             @endif
         </p>
     </div>
@@ -166,10 +166,10 @@
                     <i class="bi bi-search text-primary me-2"></i> Pencarian Rekap ASN &amp; Sasaran Dampingan
                 </h6>
                 <div class="d-flex flex-wrap gap-2">
-                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'assigned', 'format' => 'excel'], request()->only(['opd_id', 'search_nip', 'search_opd', 'search_sasaran']))) }}" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'assigned', 'format' => 'excel'], request()->only(['opd_id', 'opd_filter', 'search_nip', 'search_opd', 'search_sasaran']))) }}" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold shadow-sm">
                         <i class="bi bi-file-earmark-excel-fill me-1"></i> Download Excel (.xlsx)
                     </a>
-                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'assigned', 'format' => 'pdf'], request()->only(['opd_id', 'search_nip', 'search_opd', 'search_sasaran']))) }}" class="btn btn-danger btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'assigned', 'format' => 'pdf'], request()->only(['opd_id', 'opd_filter', 'search_nip', 'search_opd', 'search_sasaran']))) }}" class="btn btn-danger btn-sm rounded-pill px-3 fw-semibold shadow-sm">
                         <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF
                     </a>
                 </div>
@@ -184,15 +184,45 @@
                         </div>
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label small text-muted">Dinas / Unit Kerja:</label>
-                        <div class="input-group input-group-sm">
-                            <span class="input-group-text bg-light border-end-0"><i class="bi bi-building"></i></span>
-                            @if($isLeader ?? (Auth::user()->isPimpinan() || Auth::user()->isJpt()))
+                        <label class="form-label small text-muted">Perangkat Daerah / Badan / Biro:</label>
+                        @if($isLeader ?? (Auth::user()->isPimpinan() || Auth::user()->isJpt()))
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-light border-end-0"><i class="bi bi-building"></i></span>
                                 <input type="text" class="form-control border-start-0 bg-light text-dark fw-semibold" value="{{ $leaderOpdName ?? Auth::user()->asnProfile?->opd?->name }}" readonly>
-                            @else
-                                <input type="text" name="search_opd" class="form-control border-start-0" placeholder="Ketik nama dinas/unit..." value="{{ request('search_opd') }}">
-                            @endif
-                        </div>
+                            </div>
+                        @else
+                            <select name="opd_filter" class="form-select form-select-sm" onchange="this.form.submit()">
+                                <option value="">-- Semua Dinas / Badan / Biro --</option>
+                                @if(!empty($opdGroups['dinas']) && $opdGroups['dinas']->isNotEmpty())
+                                    <optgroup label="Perangkat Daerah (Dinas)">
+                                        @foreach($opdGroups['dinas'] as $o)
+                                            <option value="opd:{{ $o->id }}" {{ request('opd_filter') === 'opd:' . $o->id ? 'selected' : '' }}>{{ $o->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                                @if(!empty($opdGroups['badan']) && $opdGroups['badan']->isNotEmpty())
+                                    <optgroup label="Badan">
+                                        @foreach($opdGroups['badan'] as $o)
+                                            <option value="opd:{{ $o->id }}" {{ request('opd_filter') === 'opd:' . $o->id ? 'selected' : '' }}>{{ $o->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                                @if(!empty($opdGroups['biro']) && $opdGroups['biro']->isNotEmpty())
+                                    <optgroup label="Biro (Sekretariat Daerah)">
+                                        @foreach($opdGroups['biro'] as $b)
+                                            <option value="biro:{{ $b->id }}" {{ request('opd_filter') === 'biro:' . $b->id ? 'selected' : '' }}>{{ $b->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                                @if(!empty($opdGroups['lainnya']) && $opdGroups['lainnya']->isNotEmpty())
+                                    <optgroup label="Perangkat Daerah Lainnya">
+                                        @foreach($opdGroups['lainnya'] as $o)
+                                            <option value="opd:{{ $o->id }}" {{ request('opd_filter') === 'opd:' . $o->id ? 'selected' : '' }}>{{ $o->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                            </select>
+                        @endif
                     </div>
                     <div class="col-md-3">
                         <label class="form-label small text-muted">Nama Sasaran (Balita/Bumil):</label>
@@ -361,10 +391,10 @@
                     </small>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
-                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'unassigned', 'format' => 'excel'], request()->only(['opd_id', 'unassigned_nip', 'unassigned_opd', 'unassigned_name']))) }}" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'unassigned', 'format' => 'excel'], request()->only(['opd_id', 'unassigned_opd_filter', 'unassigned_nip', 'unassigned_opd', 'unassigned_name']))) }}" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold shadow-sm">
                         <i class="bi bi-file-earmark-excel-fill me-1"></i> Download Excel (.xlsx)
                     </a>
-                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'unassigned', 'format' => 'pdf'], request()->only(['opd_id', 'unassigned_nip', 'unassigned_opd', 'unassigned_name']))) }}" class="btn btn-danger btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'unassigned', 'format' => 'pdf'], request()->only(['opd_id', 'unassigned_opd_filter', 'unassigned_nip', 'unassigned_opd', 'unassigned_name']))) }}" class="btn btn-danger btn-sm rounded-pill px-3 fw-semibold shadow-sm">
                         <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF
                     </a>
                 </div>
@@ -387,15 +417,45 @@
                         </div>
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label small text-muted">Dinas / OPD:</label>
-                        <div class="input-group input-group-sm">
-                            <span class="input-group-text bg-light border-end-0"><i class="bi bi-building"></i></span>
-                            @if($isLeader ?? (Auth::user()->isPimpinan() || Auth::user()->isJpt()))
+                        <label class="form-label small text-muted">Dinas / Badan / Biro:</label>
+                        @if($isLeader ?? (Auth::user()->isPimpinan() || Auth::user()->isJpt()))
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-light border-end-0"><i class="bi bi-building"></i></span>
                                 <input type="text" class="form-control border-start-0 bg-light text-dark fw-semibold" value="{{ $leaderOpdName ?? Auth::user()->asnProfile?->opd?->name }}" readonly>
-                            @else
-                                <input type="text" name="unassigned_opd" class="form-control border-start-0" placeholder="Nama dinas..." value="{{ request('unassigned_opd') }}">
-                            @endif
-                        </div>
+                            </div>
+                        @else
+                            <select name="unassigned_opd_filter" class="form-select form-select-sm" onchange="this.form.submit()">
+                                <option value="">-- Semua Dinas / Badan / Biro --</option>
+                                @if(!empty($opdGroups['dinas']) && $opdGroups['dinas']->isNotEmpty())
+                                    <optgroup label="Perangkat Daerah (Dinas)">
+                                        @foreach($opdGroups['dinas'] as $o)
+                                            <option value="opd:{{ $o->id }}" {{ request('unassigned_opd_filter') === 'opd:' . $o->id ? 'selected' : '' }}>{{ $o->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                                @if(!empty($opdGroups['badan']) && $opdGroups['badan']->isNotEmpty())
+                                    <optgroup label="Badan">
+                                        @foreach($opdGroups['badan'] as $o)
+                                            <option value="opd:{{ $o->id }}" {{ request('unassigned_opd_filter') === 'opd:' . $o->id ? 'selected' : '' }}>{{ $o->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                                @if(!empty($opdGroups['biro']) && $opdGroups['biro']->isNotEmpty())
+                                    <optgroup label="Biro (Sekretariat Daerah)">
+                                        @foreach($opdGroups['biro'] as $b)
+                                            <option value="biro:{{ $b->id }}" {{ request('unassigned_opd_filter') === 'biro:' . $b->id ? 'selected' : '' }}>{{ $b->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                                @if(!empty($opdGroups['lainnya']) && $opdGroups['lainnya']->isNotEmpty())
+                                    <optgroup label="Perangkat Daerah Lainnya">
+                                        @foreach($opdGroups['lainnya'] as $o)
+                                            <option value="opd:{{ $o->id }}" {{ request('unassigned_opd_filter') === 'opd:' . $o->id ? 'selected' : '' }}>{{ $o->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                            </select>
+                        @endif
                     </div>
                     <div class="col-md-2">
                         <label class="form-label small text-muted">Jabatan / Golongan:</label>
