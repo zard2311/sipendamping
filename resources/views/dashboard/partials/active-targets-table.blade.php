@@ -511,15 +511,21 @@ function previewFotoKunjunganModal(input) {
                         </div>
                     </div>
 
-                    <!-- Shortcut Pilihan Cepat Durasi -->
+                    <!-- Shortcut Pilihan Cepat Durasi (Sesuai SE: 56 Hari Balita / 90 Hari Bumil KEK) -->
+                    @php
+                        $isAssignBumil = $assign->items->contains('target_type', 'pregnant_mother');
+                    @endphp
                     <div class="mt-3">
-                        <label class="form-label small text-muted mb-1 d-block">Pilihan Cepat Durasi Pendampingan:</label>
+                        <label class="form-label small text-muted mb-1 d-block">Pilihan Cepat Durasi Pendampingan (Sesuai SE):</label>
                         <div class="btn-group btn-group-sm w-100" role="group">
-                            <button type="button" class="btn btn-outline-secondary" onclick="setQuickDuration('{{ $assign->id }}', 1)">1 Bulan</button>
-                            <button type="button" class="btn btn-outline-secondary" onclick="setQuickDuration('{{ $assign->id }}', 3)">3 Bulan (Standar)</button>
-                            <button type="button" class="btn btn-outline-secondary" onclick="setQuickDuration('{{ $assign->id }}', 6)">6 Bulan</button>
+                            <button type="button" class="btn {{ !$isAssignBumil ? 'btn-primary fw-semibold' : 'btn-outline-secondary' }}" onclick="setQuickDurationDays('{{ $assign->id }}', 56)">
+                                56 Hari (Balita)
+                            </button>
+                            <button type="button" class="btn {{ $isAssignBumil ? 'btn-primary fw-semibold' : 'btn-outline-secondary' }}" onclick="setQuickDurationDays('{{ $assign->id }}', 90)">
+                                90 Hari (Ibu Hamil KEK)
+                            </button>
                         </div>
-                        <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">*Atau pilih tanggal langsung melalui kalender di atas.</small>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">*Standar SE: 56 hari untuk Balita Gizi Kurang dan 90 hari untuk Ibu Hamil KEK, atau pilih tanggal langsung melalui kalender di atas.</small>
                     </div>
                 </div>
                 <div class="modal-footer bg-light py-2">
@@ -583,15 +589,15 @@ function previewFotoKunjunganModal(input) {
 @endforeach
 
 <script>
-function setQuickDuration(assignmentId, months) {
+function setQuickDurationDays(assignmentId, days) {
     const startInput = document.getElementById('start_date_' + assignmentId);
     const endInput = document.getElementById('end_date_' + assignmentId);
     if (!startInput || !endInput) return;
-    
-    let startDate = startInput.value ? new Date(startInput.value) : new Date();
+
+    let startDate = startInput.value ? new Date(startInput.value + 'T00:00:00') : new Date();
     let endDate = new Date(startDate);
-    endDate.setMonth(endDate.getMonth() + parseInt(months));
-    
+    endDate.setDate(endDate.getDate() + parseInt(days, 10));
+
     const yyyy = endDate.getFullYear();
     const mm = String(endDate.getMonth() + 1).padStart(2, '0');
     const dd = String(endDate.getDate()).padStart(2, '0');
