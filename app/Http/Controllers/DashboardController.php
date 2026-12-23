@@ -355,8 +355,8 @@ class DashboardController extends Controller
         $jaCount = AsnProfile::where('jabatan_id', 3)->count();
         $jfMudaCount = AsnProfile::where('jabatan_id', 4)->count();
 
-        // Seluruh Peringkat Kinerja OPD dengan Paginasi 10 per Halaman
-        $allOpdsRanking = Opd::has('asnProfiles')->withCount([
+        // Seluruh Peringkat Kinerja OPD & Biro (Sekretariat Daerah) dengan Paginasi 10 per Halaman
+        $opdRankingItems = Opd::has('asnProfiles')->withCount([
             'asnProfiles',
             'asnProfiles as assigned_asn_count' => function ($q) {
                 $q->whereHas('activeAssignments');
@@ -364,16 +364,51 @@ class DashboardController extends Controller
         ])
         ->get()
         ->map(function ($opd) {
-            $opd->rate = $opd->asn_profiles_count > 0 ? round(($opd->assigned_asn_count / $opd->asn_profiles_count) * 100, 1) : 0;
-            return $opd;
-        })
-        ->sort(function ($a, $b) {
-            if ($a->assigned_asn_count !== $b->assigned_asn_count) {
-                return $b->assigned_asn_count <=> $a->assigned_asn_count;
-            }
-            return $b->asn_profiles_count <=> $a->asn_profiles_count;
-        })
-        ->values();
+            return (object) [
+                'id' => $opd->id,
+                'name' => $opd->name,
+                'code' => $opd->code,
+                'is_biro' => false,
+                'parent_opd_name' => null,
+                'asn_profiles_count' => (int) $opd->asn_profiles_count,
+                'assigned_asn_count' => (int) $opd->assigned_asn_count,
+                'rate' => $opd->asn_profiles_count > 0 ? round(($opd->assigned_asn_count / $opd->asn_profiles_count) * 100, 1) : 0,
+            ];
+        });
+
+        $biroRankingItems = \App\Models\UnitKerja::whereHas('opd', fn($q) => $q->where('name', 'like', '%SEKRETARIAT DAERAH%'))
+            ->where('name', 'like', '%BIRO%')
+            ->has('asnProfiles')
+            ->with('opd')
+            ->withCount([
+                'asnProfiles',
+                'asnProfiles as assigned_asn_count' => function ($q) {
+                    $q->whereHas('activeAssignments');
+                }
+            ])
+            ->get()
+            ->map(function ($uk) {
+                return (object) [
+                    'id' => $uk->opd_id,
+                    'unit_kerja_id' => $uk->id,
+                    'name' => $uk->name,
+                    'code' => ($uk->opd?->code ?? 'SETDA') . ' · BIRO',
+                    'is_biro' => true,
+                    'parent_opd_name' => $uk->opd?->name ?? 'SEKRETARIAT DAERAH',
+                    'asn_profiles_count' => (int) $uk->asn_profiles_count,
+                    'assigned_asn_count' => (int) $uk->assigned_asn_count,
+                    'rate' => $uk->asn_profiles_count > 0 ? round(($uk->assigned_asn_count / $uk->asn_profiles_count) * 100, 1) : 0,
+                ];
+            });
+
+        $allOpdsRanking = $opdRankingItems->concat($biroRankingItems)
+            ->sort(function ($a, $b) {
+                if ($a->assigned_asn_count !== $b->assigned_asn_count) {
+                    return $b->assigned_asn_count <=> $a->assigned_asn_count;
+                }
+                return $b->asn_profiles_count <=> $a->asn_profiles_count;
+            })
+            ->values();
 
         $perPage = 10;
         $currentPage = max(1, (int) $request->input('opd_page', 1));
