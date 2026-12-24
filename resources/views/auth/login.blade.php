@@ -171,7 +171,7 @@
 
         /* Right Form Panel */
         .form-panel {
-            padding: 3.5rem 3.25rem;
+            padding: 2.25rem 3rem;
             background: #ffffff;
             display: flex;
             flex-direction: column;
@@ -249,8 +249,8 @@
             color: #ffffff;
             border: none;
             border-radius: 14px;
-            padding: 0.85rem 1.25rem;
-            font-size: 1rem;
+            padding: 0.72rem 1.25rem;
+            font-size: 0.975rem;
             font-weight: 700;
             letter-spacing: 0.2px;
             display: flex;
@@ -276,7 +276,7 @@
         .divider-or {
             position: relative;
             text-align: center;
-            margin: 1.6rem 0;
+            margin: 0.75rem 0;
         }
 
         .divider-or::before {
@@ -293,11 +293,41 @@
         .divider-or span {
             position: relative;
             background-color: #ffffff;
-            padding: 0 1rem;
-            font-size: 0.825rem;
+            padding: 0 0.85rem;
+            font-size: 0.8rem;
             color: #94a3b8;
             font-weight: 500;
             z-index: 1;
+        }
+
+        /* SSO Keycloak Button */
+        .btn-sso-keycloak {
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 14px;
+            padding: 0.72rem 1.25rem;
+            font-size: 0.95rem;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.6rem;
+            transition: all 0.2s ease;
+            box-shadow: 0 8px 20px -4px rgba(2, 132, 199, 0.32);
+            text-decoration: none;
+        }
+
+        .btn-sso-keycloak:hover {
+            background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+            color: #ffffff;
+            transform: translateY(-1.5px);
+            box-shadow: 0 12px 24px -4px rgba(2, 132, 199, 0.42);
+        }
+
+        .btn-sso-keycloak:active {
+            transform: translateY(0);
         }
 
         /* Secondary Button: Filosofi & Identitas Logo */
@@ -443,7 +473,7 @@
                 </div>
 
                 <!-- Welcome Text: Wilujeng Sumping! -->
-                <div class="mb-4">
+                <div class="mb-3">
                     <h2 class="fw-bold text-dark mb-1" style="font-size: 1.95rem; letter-spacing: -0.5px;">
                         Wilujeng Sumping!
                     </h2>
@@ -533,7 +563,7 @@
 
                     <!-- CAPTCHA Saya bukan robot -->
                     <input type="hidden" name="captcha_token" value="{{ $captchaToken ?? session('login_captcha_token') }}">
-                    <div class="border rounded-3 p-3 mb-4 bg-light d-flex align-items-center justify-content-between">
+                    <div class="border rounded-3 p-2.5 px-3 mb-3 bg-light d-flex align-items-center justify-content-between">
                         <div class="form-check m-0 d-flex align-items-center gap-2">
                             <input class="form-check-input" type="checkbox" name="captcha_confirm" id="captcha_confirm" value="1" required style="width: 1.25rem; height: 1.25rem; cursor: pointer;">
                             <label class="form-check-label fw-semibold text-dark" for="captcha_confirm" style="cursor: pointer; font-size: 0.9rem;">
@@ -550,7 +580,7 @@
                     @enderror
 
                     <!-- Tombol Masuk Primary -->
-                    <button type="submit" class="btn btn-masuk-primary w-100 mb-2">
+                    <button type="submit" class="btn btn-masuk-primary w-100">
                         <i class="bi bi-lock-fill"></i>
                         <span>Masuk</span>
                     </button>
@@ -559,6 +589,12 @@
                     <div class="divider-or">
                         <span>atau</span>
                     </div>
+
+                    <!-- Tombol Login SSO (Keycloak) -->
+                    <a href="{{ route('sso.redirect') }}" class="btn btn-sso-keycloak w-100 mb-2">
+                        <i class="bi bi-shield-lock-fill"></i>
+                        <span>Masuk dengan Akun SMARTJABAR</span>
+                    </a>
 
                     <!-- Tombol Secondary: Informasi Filosofi Logo -->
                     <a href="{{ route('filosofi.logo') }}" class="btn btn-filosofi-subtle w-100">

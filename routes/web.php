@@ -10,6 +10,8 @@ use App\Http\Controllers\AllocationController;
 // Authentication Routes
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.post');
+Route::get('/auth/sso/redirect', [AuthController::class, 'redirectToSso'])->middleware('throttle:20,1')->name('sso.redirect');
+Route::get('/auth/sso/callback', [AuthController::class, 'handleSsoCallback'])->middleware('throttle:20,1')->name('sso.callback');
 Route::match(['get', 'post'], '/logout', [AuthController::class, 'logout'])->name('logout');
 Route::get('/lupa-password', [PasswordResetController::class, 'showForgotForm'])->name('password.request');
 Route::post('/lupa-password', [PasswordResetController::class, 'sendResetLink'])->middleware('throttle:5,1')->name('password.email');

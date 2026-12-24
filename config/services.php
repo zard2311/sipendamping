@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    'keycloak' => [
+        'base_url' => rtrim((string) env('KEYCLOAK_BASE_URL', ''), '/'),
+        'realm' => env('KEYCLOAK_REALM', ''),
+        'client_id' => env('KEYCLOAK_CLIENT_ID', ''),
+        'client_secret' => env('KEYCLOAK_CLIENT_SECRET', ''),
+        'redirect_uri' => env('KEYCLOAK_REDIRECT_URI', ''),
+        'verify_ssl' => filter_var(env('KEYCLOAK_VERIFY_SSL', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
 ];
