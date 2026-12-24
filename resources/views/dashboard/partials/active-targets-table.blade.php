@@ -683,5 +683,13 @@ document.addEventListener('DOMContentLoaded', function() {
             syncEggTarget(type, id, assignId, name, selectVal);
         });
     });
+
+    // Pastikan modal tidak terjebak di dalam tab-pane yang sedang tidak aktif (penyebab layar blank/gelap)
+    ['modalTelur', 'modalKunjungan', 'modalReleaseSasaran', 'modalCompleteSasaran'].forEach(function(modalId) {
+        const modalEl = document.getElementById(modalId);
+        if (modalEl && modalEl.parentElement !== document.body) {
+            document.body.appendChild(modalEl);
+        }
+    });
 });
 </script>

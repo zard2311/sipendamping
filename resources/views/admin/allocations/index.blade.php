@@ -1064,9 +1064,9 @@
                     <div class="mt-3">
                         <label class="form-label small text-muted mb-1 d-block">Pilihan Cepat Durasi Pendampingan (SE):</label>
                         <div class="btn-group btn-group-sm w-100" role="group">
-                            <button type="button" class="btn btn-outline-secondary" onclick="setQuickAssignDays(56)">56 Hari (Balita)</button>
-                            <button type="button" class="btn btn-outline-secondary active" onclick="setQuickAssignDays(90)">90 Hari (Bumil KEK)</button>
-                            <button type="button" class="btn btn-outline-secondary" onclick="setQuickAssignDuration(6)">6 Bulan</button>
+                            <button type="button" id="btnQuick56" class="btn btn-outline-secondary" onclick="setQuickAssignDays(56)">56 Hari (Balita)</button>
+                            <button type="button" id="btnQuick90" class="btn btn-outline-secondary active" onclick="setQuickAssignDays(90)">90 Hari (Bumil KEK)</button>
+                            <button type="button" id="btnQuick6m" class="btn btn-outline-secondary" onclick="setQuickAssignDuration(6)">6 Bulan</button>
                         </div>
                         <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">*Standar SE: 56 hari untuk Balita Gizi Kurang dan 90 hari untuk Ibu Hamil KEK.</small>
                     </div>
@@ -1256,6 +1256,18 @@
         }
     });
 
+    function updateQuickDurationActive(activeId) {
+        ['btnQuick56', 'btnQuick90', 'btnQuick6m'].forEach(function (id) {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            if (id === activeId) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+    }
+
     function setQuickAssignDays(days) {
         const startInput = document.getElementById('assign_start_date');
         const endInput = document.getElementById('assign_end_date');
@@ -1269,6 +1281,14 @@
         const mm = String(endDate.getMonth() + 1).padStart(2, '0');
         const dd = String(endDate.getDate()).padStart(2, '0');
         endInput.value = `${yyyy}-${mm}-${dd}`;
+
+        if (parseInt(days) === 56) {
+            updateQuickDurationActive('btnQuick56');
+        } else if (parseInt(days) === 90) {
+            updateQuickDurationActive('btnQuick90');
+        } else {
+            updateQuickDurationActive('');
+        }
     }
 
     function setQuickAssignDuration(months) {
@@ -1284,6 +1304,8 @@
         const mm = String(endDate.getMonth() + 1).padStart(2, '0');
         const dd = String(endDate.getDate()).padStart(2, '0');
         endInput.value = `${yyyy}-${mm}-${dd}`;
+
+        updateQuickDurationActive(parseInt(months) === 6 ? 'btnQuick6m' : '');
     }
 </script>
 @endpush
