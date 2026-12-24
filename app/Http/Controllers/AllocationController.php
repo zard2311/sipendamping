@@ -16,6 +16,7 @@ use App\Models\District;
 use App\Models\SubDistrict;
 use App\Models\Village;
 use App\Models\FamilyMember;
+use App\Models\AuditLog;
 use App\Services\QuotaAllocationService;
 use App\Services\AuditLogService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
