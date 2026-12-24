@@ -290,7 +290,7 @@
                     <i class="bi bi-building"></i> Dashboard Monitoring Dinas
                 </a>
                 <a href="{{ route('allocations.index') }}" class="nav-link {{ request()->routeIs('allocations.*') ? 'active' : '' }}">
-                    <i class="bi bi-geo-alt-fill"></i> Alokasi Wilayah Domisili
+                    <i class="bi bi-file-earmark-bar-graph-fill"></i> Report ASN Pendamping
                 </a>
                 <a href="{{ route('interventions.index') }}" class="nav-link {{ request()->routeIs('interventions.index') ? 'active' : '' }}">
                     <i class="bi bi-egg-fried"></i> Rekap Telur Dinas
@@ -375,7 +375,7 @@
                     <i class="bi bi-egg-fried"></i> Rekap Telur ASN
                 </a>
                 <a href="{{ route('allocations.index') }}" class="nav-link {{ request()->routeIs('allocations.*') ? 'active' : '' }}">
-                    <i class="bi bi-geo-alt-fill"></i> Alokasi Wilayah Domisili
+                    <i class="bi bi-file-earmark-bar-graph-fill"></i> Report ASN Pendamping
                 </a>
             @endif
 

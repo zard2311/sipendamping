@@ -204,6 +204,25 @@
                                             <i class="bi bi-eye-fill me-1"></i> Detail
                                         </button>
                                         <button type="button"
+                                            class="btn btn-outline-success btn-sm rounded-pill px-3 fw-semibold"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#editAsnModal"
+                                            data-update-url="{{ route('admin.asn.update', $user->id) }}"
+                                            data-name="{{ $user->name }}"
+                                            data-nip="{{ $user->asnProfile?->nip ?? '' }}"
+                                            data-email="{{ $user->email }}"
+                                            data-phone="{{ $user->phone_number ?? '' }}"
+                                            data-opd-id="{{ $user->asnProfile?->opd_id ?? '' }}"
+                                            data-jabatan-id="{{ $user->asnProfile?->jabatan_id ?? '' }}"
+                                            data-quota="{{ $user->asnProfile?->quota_target ?? 1 }}"
+                                            data-rank="{{ $user->asnProfile?->rank_group ?? '' }}"
+                                            data-unit="{{ $user->asnProfile?->unitKerja?->name ?? '' }}"
+                                            data-domicile="{{ $user->asnProfile?->domicile_address ?? '' }}"
+                                            data-active="{{ $user->is_active ? '1' : '0' }}"
+                                            title="Edit Data Pegawai ASN">
+                                            <i class="bi bi-pencil-square me-1"></i> Edit
+                                        </button>
+                                        <button type="button"
                                             class="btn btn-outline-warning btn-sm rounded-pill px-3 text-dark fw-semibold"
                                             data-bs-toggle="modal"
                                             data-bs-target="#resetAsnPasswordModal"
@@ -468,9 +487,116 @@
     </div>
 </div>
 
+<!-- Modal Edit Pegawai ASN -->
+<div class="modal fade" id="editAsnModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <form id="editAsnForm" method="POST" action="" class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            @csrf
+            @method('PUT')
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2"></i>Edit Data Pegawai ASN</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small">Nama Lengkap &amp; Gelar <span class="text-danger">*</span></label>
+                        <input type="text" name="name" id="edit_asn_name" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small">Nomor Induk Pegawai (NIP) <span class="text-danger">*</span></label>
+                        <input type="text" name="nip" id="edit_asn_nip" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small">Email Dinas / Akun <span class="text-danger">*</span></label>
+                        <input type="email" name="email" id="edit_asn_email" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small">Nomor WhatsApp / HP</label>
+                        <input type="text" name="phone_number" id="edit_asn_phone" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small">Dinas / OPD Induk <span class="text-danger">*</span></label>
+                        <select name="opd_id" id="edit_asn_opd_id" class="form-select" required>
+                            <option value="">-- Pilih Dinas / OPD --</option>
+                            @foreach($opds as $o)
+                                <option value="{{ $o->id }}">{{ $o->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small">Kelompok Jabatan <span class="text-danger">*</span></label>
+                        <select name="jabatan_id" id="edit_asn_jabatan_id" class="form-select" required>
+                            @foreach($jabatans as $j)
+                                <option value="{{ $j->id }}" data-quota="{{ $j->default_quota }}">{{ $j->name }} — Kuota {{ $j->default_quota }} Sasaran</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small">Kuota Sasaran <span class="text-danger">*</span></label>
+                        <input type="number" name="quota_target" id="edit_asn_quota" class="form-control" min="1" max="50" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small">Pangkat / Golongan</label>
+                        <input type="text" name="rank_group" id="edit_asn_rank" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small">Status Akun <span class="text-danger">*</span></label>
+                        <select name="is_active" id="edit_asn_active" class="form-select" required>
+                            <option value="1">Aktif</option>
+                            <option value="0">Nonaktif</option>
+                        </select>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label fw-bold small">Unit Kerja / Bidang / Biro</label>
+                        <input type="text" name="unit_kerja_name" id="edit_asn_unit" class="form-control" placeholder="Contoh: BIRO PEREKONOMIAN / Bidang Kesehatan Masyarakat">
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label fw-bold small">Alamat Lengkap Domisili Tinggal</label>
+                        <textarea name="domicile_address" id="edit_asn_domicile" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light p-3">
+                <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-success rounded-pill px-4 fw-bold"><i class="bi bi-save me-1"></i> Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const editModal = document.getElementById('editAsnModal');
+    const editJabatanSel = document.getElementById('edit_asn_jabatan_id');
+    const editQuotaInput = document.getElementById('edit_asn_quota');
+    if (editModal) {
+        editModal.addEventListener('show.bs.modal', function (event) {
+            const btn = event.relatedTarget;
+            document.getElementById('editAsnForm').action = btn.getAttribute('data-update-url');
+            document.getElementById('edit_asn_name').value = btn.getAttribute('data-name') || '';
+            document.getElementById('edit_asn_nip').value = btn.getAttribute('data-nip') || '';
+            document.getElementById('edit_asn_email').value = btn.getAttribute('data-email') || '';
+            document.getElementById('edit_asn_phone').value = btn.getAttribute('data-phone') || '';
+            document.getElementById('edit_asn_opd_id').value = btn.getAttribute('data-opd-id') || '';
+            editJabatanSel.value = btn.getAttribute('data-jabatan-id') || '';
+            editQuotaInput.value = btn.getAttribute('data-quota') || 1;
+            document.getElementById('edit_asn_rank').value = btn.getAttribute('data-rank') || '';
+            document.getElementById('edit_asn_unit').value = btn.getAttribute('data-unit') || '';
+            document.getElementById('edit_asn_domicile').value = btn.getAttribute('data-domicile') || '';
+            document.getElementById('edit_asn_active').value = btn.getAttribute('data-active') || '1';
+        });
+    }
+    if (editJabatanSel && editQuotaInput) {
+        editJabatanSel.addEventListener('change', function () {
+            const opt = this.options[this.selectedIndex];
+            const defQuota = opt?.getAttribute('data-quota');
+            if (defQuota) {
+                editQuotaInput.value = defQuota;
+            }
+        });
+    }
     const modal = document.getElementById('resetAsnPasswordModal');
     const form = document.getElementById('resetAsnPasswordForm');
     const nameEl = document.getElementById('resetAsnModalUserName');

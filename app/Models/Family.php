@@ -60,17 +60,22 @@ class Family extends Model
 
     public function getCleanAddressAttribute(): string
     {
-        $addr = $this->address ?? '';
+        $addr = (string) ($this->address ?? '');
         if (preg_match('/^(.*?),\s*[^,]+,\s*Kec\./i', $addr, $m)) {
             $res = trim($m[1]);
-            return $res ?: $addr;
-        }
-        if (preg_match('/^(.*?),\s*Kec\./i', $addr, $m)) {
+        } elseif (preg_match('/^(.*?),\s*Kec\./i', $addr, $m)) {
             $res = trim($m[1]);
-            return $res ?: $addr;
+        } else {
+            $parts = explode(',', $addr);
+            $res = trim($parts[0] ?? $addr);
         }
-        $parts = explode(',', $addr);
-        return trim($parts[0] ?? $addr);
+
+        // Pisahkan tag Posyandu / Puskesmas / Pusk agar tidak menyatu dengan alamat lengkap
+        $res = preg_replace('/\s*\((?:Posyandu|Puskesmas|Pusk)\s*:?[^)]*\)/i', '', $res);
+        $res = preg_replace('/\s*,?\s*\b(?:Posyandu|Puskesmas|Pusk)\s*:\s*[^,]+/i', '', $res);
+        $res = trim((string) $res, " \t\n\r\0\x0B,");
+
+        return $res !== '' ? $res : '-';
     }
 
     public function getRtRwBadgeAttribute(): ?string
@@ -114,7 +119,7 @@ class Family extends Model
     public function getPuskesmasNameAttribute(): string
     {
         $addr = $this->address ?? '';
-        if (preg_match('/Puskesmas\s*:?\s*([^,.\)\(\]]+)/i', $addr, $m)) {
+        if (preg_match('/(?:Puskesmas|Pusk)\s*:?\s*([^,.\)\(\]]+)/i', $addr, $m)) {
             $val = trim($m[1]);
             return $val ?: '-';
         }

@@ -43,6 +43,12 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/monitoring-opd', [\App\Http\Controllers\OpdMonitoringController::class, 'index'])->name('opd.monitoring.index');
     Route::get('/monitoring-opd/export', [\App\Http\Controllers\OpdMonitoringController::class, 'exportCsv'])->name('opd.monitoring.export');
 
+    // Ekspor Rekap Pegawai ASN Dinas (Sudah Memilih + Daftar Sasaran & Belum Memilih) — Excel (.xlsx) & PDF
+    Route::get('/ekspor/rekap-asn-dinas/{type}/{format}', [\App\Http\Controllers\OpdAsnExportController::class, 'export'])
+        ->whereIn('type', ['assigned', 'unassigned'])
+        ->whereIn('format', ['excel', 'pdf'])
+        ->name('opd.asn.export');
+
     // Report Summary Pendampingan ASN (PDF & Word .docx)
     Route::get('/laporan-pendampingan', [\App\Http\Controllers\AsnReportController::class, 'index'])->name('reports.asn.index');
     Route::get('/laporan-pendampingan/pdf', [\App\Http\Controllers\AsnReportController::class, 'downloadPdf'])->name('reports.asn.pdf');
@@ -55,14 +61,19 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/profil/password', [\App\Http\Controllers\ProfileController::class, 'updatePassword'])->name('profile.password.update');
     Route::get('/api/wilayah/kecamatan/{districtId}', [\App\Http\Controllers\ProfileController::class, 'getSubDistricts'])->name('api.wilayah.kecamatan');
     Route::get('/api/wilayah/desa/{subDistrictId}', [\App\Http\Controllers\ProfileController::class, 'getVillages'])->name('api.wilayah.desa');
+    Route::get('/api/asn/search', [TargetAndInterventionController::class, 'searchAsn'])->name('targets.asn.search');
 
     // Modul Data Sasaran (Ibu Hamil & Balita)
     Route::get('/sasaran', [TargetAndInterventionController::class, 'dataSasaranIndex'])->name('targets.index');
     Route::post('/sasaran', [TargetAndInterventionController::class, 'storeSasaran'])->name('targets.store');
     Route::post('/sasaran/upload-excel', [TargetAndInterventionController::class, 'uploadExcelSasaran'])->name('targets.upload-excel');
+    Route::put('/sasaran/balita/{id}', [TargetAndInterventionController::class, 'updateChildTarget'])->name('targets.children.update');
     Route::post('/sasaran/balita/{id}/keluarkan', [TargetAndInterventionController::class, 'excludeChildTarget'])->name('targets.children.exclude');
     Route::post('/sasaran/balita/{id}/pulihkan', [TargetAndInterventionController::class, 'restoreChildTarget'])->name('targets.children.restore');
     Route::post('/sasaran/balita/keluarkan-over-age', [TargetAndInterventionController::class, 'bulkExcludeOverAgeChildren'])->name('targets.children.bulk-exclude-over-age');
+    Route::put('/sasaran/bumil/{id}', [TargetAndInterventionController::class, 'updateBumilTarget'])->name('targets.bumil.update');
+    Route::post('/sasaran/bumil/{id}/keluarkan', [TargetAndInterventionController::class, 'excludeBumilTarget'])->name('targets.bumil.exclude');
+    Route::post('/sasaran/bumil/{id}/pulihkan', [TargetAndInterventionController::class, 'restoreBumilTarget'])->name('targets.bumil.restore');
 
     // Modul Peran ASN Pendamping (Poin 1 Rapat)
     Route::get('/peran-asn', [TargetAndInterventionController::class, 'skriningIndex'])->name('interventions.screening');
@@ -79,7 +90,6 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/alokasi-wilayah', [AllocationController::class, 'index'])->name('allocations.index');
     Route::get('/alokasi-wilayah/export-unassigned', [AllocationController::class, 'exportUnassigned'])->name('allocations.export-unassigned');
     Route::post('/alokasi-wilayah/manual', [AllocationController::class, 'manualAssign'])->name('allocations.manual-assign');
-    Route::post('/alokasi-wilayah/reset-all', [AllocationController::class, 'resetAllAssignments'])->name('allocations.reset-all');
     Route::post('/alokasi-wilayah/{assignmentId}/release', [AllocationController::class, 'releaseAssignment'])->name('allocations.release');
     Route::post('/alokasi-wilayah/{assignmentId}/extend', [AllocationController::class, 'extendAssignment'])->name('allocations.extend');
     Route::post('/alokasi-wilayah/{assignmentId}/complete', [AllocationController::class, 'completeAssignment'])->name('allocations.complete');
@@ -90,6 +100,7 @@ Route::middleware(['auth'])->group(function () {
     // Modul Distribusi Telur
     Route::get('/telur', [\App\Http\Controllers\EggDistributionController::class, 'index'])->name('eggs.index');
     Route::post('/telur', [\App\Http\Controllers\EggDistributionController::class, 'store'])->name('eggs.store');
+    Route::put('/telur/{eggDistribution}', [\App\Http\Controllers\EggDistributionController::class, 'update'])->name('eggs.update');
 
     // Modul Log Kunjungan
     Route::get('/kunjungan', [\App\Http\Controllers\VisitController::class, 'index'])->name('visits.index');
@@ -131,6 +142,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/users/{user}/reset-password', [\App\Http\Controllers\Admin\MasterAdminController::class, 'resetUserPassword'])->name('users.reset-password');
         Route::get('/asn', [\App\Http\Controllers\Admin\MasterAdminController::class, 'manageAsn'])->name('asn.index');
         Route::post('/asn', [\App\Http\Controllers\Admin\MasterAdminController::class, 'storeAsn'])->name('asn.store');
+        Route::put('/asn/{user}', [\App\Http\Controllers\Admin\MasterAdminController::class, 'updateAsn'])->name('asn.update');
         Route::delete('/asn/{user}', [\App\Http\Controllers\Admin\MasterAdminController::class, 'destroyAsn'])->name('asn.destroy');
         Route::get('/master-parameter', [\App\Http\Controllers\Admin\MasterAdminController::class, 'masterParameter'])->name('parameter.index');
         Route::get('/audit-trail', [\App\Http\Controllers\Admin\MasterAdminController::class, 'auditTrail'])->name('audit.index');

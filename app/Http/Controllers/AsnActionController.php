@@ -31,7 +31,7 @@ class AsnActionController extends Controller
             'general_condition' => 'required|string',
             'identified_problems' => 'nullable|string',
             'action_taken' => 'nullable|string',
-            'photo' => 'nullable|image|max:3072',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
         $photoPath = null;
@@ -65,7 +65,7 @@ class AsnActionController extends Controller
             'pregnant_mother_id' => 'nullable|exists:pregnant_mothers,id',
             'distribution_date' => 'required|date',
             'quantity_given' => 'required|integer|min:1',
-            'delivery_method' => 'nullable|in:diantar_langsung,melalui_kader',
+            'delivery_method' => 'nullable|in:diantar_langsung,melalui_kader,kemitraan_umkm',
             'is_consumed_reported' => 'nullable|boolean',
             'proof_photo' => 'nullable|image|max:3072',
             'notes' => 'nullable|string',

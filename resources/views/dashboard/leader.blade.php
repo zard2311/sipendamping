@@ -218,7 +218,47 @@
                     </h5>
                     <small class="text-muted">Pantau status pemilihan sasaran, distribusi telur harian, serta log kunjungan rumah masing-masing pegawai</small>
                 </div>
-                <span class="badge bg-light text-dark px-3 py-2 border rounded-pill">{{ number_format($totalAsnInOpd) }} Pegawai Terdaftar</span>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="badge bg-light text-dark px-3 py-2 border rounded-pill">{{ number_format($totalAsnInOpd) }} Pegawai Terdaftar</span>
+
+                    <!-- Dropdown Unduh Rekap ASN Sudah Memilih + Daftar Sasaran -->
+                    <div class="dropdown">
+                        <button class="btn btn-success btn-sm rounded-pill px-3 fw-semibold dropdown-toggle shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-download me-1"></i> Rekap Sudah Memilih
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 small">
+                            <li>
+                                <a class="dropdown-item" href="{{ route('opd.asn.export', array_filter(['type' => 'assigned', 'format' => 'excel', 'opd_id' => $selectedOpd->id ?? null, 'search_asn' => request('search_asn')])) }}">
+                                    <i class="bi bi-file-earmark-excel-fill text-success me-2"></i> Download Excel (.xlsx)
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="{{ route('opd.asn.export', array_filter(['type' => 'assigned', 'format' => 'pdf', 'opd_id' => $selectedOpd->id ?? null, 'search_asn' => request('search_asn')])) }}">
+                                    <i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i> Download PDF (.pdf)
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Dropdown Unduh Rekap ASN Belum Memilih -->
+                    <div class="dropdown">
+                        <button class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-person-x me-1"></i> Rekap Belum Memilih
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 small">
+                            <li>
+                                <a class="dropdown-item" href="{{ route('opd.asn.export', array_filter(['type' => 'unassigned', 'format' => 'excel', 'opd_id' => $selectedOpd->id ?? null, 'search_asn' => request('search_asn')])) }}">
+                                    <i class="bi bi-file-earmark-excel-fill text-success me-2"></i> Download Excel (.xlsx)
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="{{ route('opd.asn.export', array_filter(['type' => 'unassigned', 'format' => 'pdf', 'opd_id' => $selectedOpd->id ?? null, 'search_asn' => request('search_asn')])) }}">
+                                    <i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i> Download PDF (.pdf)
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
             </div>
 
             <!-- Filter Pencarian ASN Dinas -->

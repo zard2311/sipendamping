@@ -235,39 +235,12 @@
                             </div>
                         </td>
 
-                        <!-- 6. Aksi & Pilihan (Skrining, Ganti, Dropdown Detail) -->
+                        <!-- 6. Aksi & Pilihan (Ganti, Atur Masa, Validasi, Selesai, Lepas) -->
                         <td class="text-center">
-                            <div class="d-flex justify-content-center align-items-center gap-1">
-                                @php
-                                    $allTilikRows = $assign->checklistAssessments ? $assign->checklistAssessments->sortByDesc('assessment_date') : collect();
-                                    $tilikCount = $allTilikRows->count();
-                                @endphp
-                                <div class="d-flex flex-column align-items-center">
-                                    <button type="button" class="btn btn-sm {{ $tilikCount > 0 ? 'btn-outline-success' : 'btn-outline-primary' }} rounded-pill px-3" 
-                                            data-bs-toggle="modal" data-bs-target="#modalDaftarTilik{{ $assign->id }}" 
-                                            title="{{ $tilikCount > 0 ? 'Buka atau Tambah Hasil Skrining' : 'Isi Form Ceklist Daftar Tilik' }}">
-                                        <i class="bi {{ $tilikCount > 0 ? 'bi-clipboard2-check-fill' : 'bi-clipboard2-pulse' }} me-1"></i> Skrining
-                                        @if($tilikCount > 1)
-                                            <span class="badge bg-success text-white rounded-pill ms-1" style="font-size: 0.65rem;">{{ $tilikCount }}x</span>
-                                        @endif
-                                    </button>
-                                    @if($tilikCount > 0)
-                                        <div class="d-flex flex-column align-items-center gap-1 mt-1">
-                                            @foreach($allTilikRows as $tilik)
-                                                <span class="text-success" style="font-size: 0.72rem; line-height: 1.25; cursor: pointer;" 
-                                                      data-bs-toggle="modal" data-bs-target="#modalDaftarTilik{{ $assign->id }}"
-                                                      title="Hasil skrining tanggal {{ \Carbon\Carbon::parse($tilik->assessment_date)->format('d/m/Y') }}">
-                                                    <i class="bi bi-calendar-check me-1"></i>{{ \Carbon\Carbon::parse($tilik->assessment_date)->format('d/m/Y') }}
-                                                    <strong class="ms-1 text-dark">({{ $tilik->coverage_rate }}%)</strong>
-                                                </span>
-                                            @endforeach
-                                        </div>
-                                    @endif
-                                </div>
-
+                            <div class="d-flex justify-content-center align-items-center">
                                 <div class="dropdown">
-                                    <button class="btn btn-sm btn-outline-secondary rounded-pill px-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Pilihan Lainnya">
-                                        <i class="bi bi-three-dots-vertical"></i>
+                                    <button class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Pilihan Aksi Sasaran">
+                                        <i class="bi bi-sliders2 me-1"></i> Pilihan
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0" style="font-size: 0.85rem;">
                                         <li>
@@ -369,6 +342,14 @@
                         <label class="form-label small fw-bold">Tindakan / Solusi yang Diberikan</label>
                         <textarea name="action_taken" class="form-control" rows="2" placeholder="Pemberian telur, edukasi gizi, rujukan faskes"></textarea>
                     </div>
+                    <div class="mb-1">
+                        <label class="form-label small fw-bold"><i class="bi bi-camera-fill text-success me-1"></i> Upload Bukti Foto Kunjungan Rumah</label>
+                        <input type="file" name="photo" id="inputFotoKunjunganModal" class="form-control form-control-sm" accept="image/jpeg,image/png,image/webp" onchange="previewFotoKunjunganModal(this)">
+                        <div class="form-text text-muted" style="font-size: 0.74rem;">Format JPG, PNG, atau WebP (maks. 5 MB).</div>
+                        <div id="previewFotoKunjunganWrap" class="mt-2 d-none">
+                            <img id="previewFotoKunjunganImg" src="" alt="Preview Bukti Kunjungan" class="img-thumbnail rounded-3" style="max-height: 140px; object-fit: cover;">
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer bg-light py-2">
                     <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Tutup</button>
@@ -378,6 +359,23 @@
         </div>
     </div>
 </div>
+<script>
+function previewFotoKunjunganModal(input) {
+    const wrap = document.getElementById('previewFotoKunjunganWrap');
+    const img = document.getElementById('previewFotoKunjunganImg');
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            img.src = e.target.result;
+            wrap.classList.remove('d-none');
+        };
+        reader.readAsDataURL(input.files[0]);
+    } else {
+        img.src = '';
+        wrap.classList.add('d-none');
+    }
+}
+</script>
 
 <!-- 2. Modal Catat Pembagian Telur -->
 <div class="modal fade" id="modalTelur" tabindex="-1" aria-hidden="true">
@@ -445,7 +443,8 @@
                         <label class="form-label small fw-bold"><i class="bi bi-truck me-1 text-primary"></i> Konfirmasi Pengiriman Telur</label>
                         <select name="delivery_method" class="form-select" required>
                             <option value="diantar_langsung">🛵 1. Diantar langsung ke sasaran</option>
-                            <option value="melalui_kader">👥 2. Dikirim melalui kader</option>
+                            <option value="melalui_kader">👥 2. Melalui kader posyandu</option>
+                            <option value="kemitraan_umkm">🏪 3. Melalui kemitraan dengan UMKM lokal (warung setempat)</option>
                         </select>
                     </div>
                     <div class="mb-2">
@@ -472,12 +471,7 @@
     @include('dashboard.partials.modal-validasi-sasaran', ['assign' => $assign])
 @endforeach
 
-<!-- 4. Modal Form Ceklist Daftar Tilik Pemantauan ASN (28 Butir Baku TPPS Jabar) -->
-@foreach($activeAssignments as $assign)
-    @include('interventions.partials.modal-daftar-tilik', ['assign' => $assign])
-@endforeach
-
-<!-- 5. Modal Atur Periode Pendampingan Mandiri oleh ASN -->
+<!-- 4. Modal Atur Periode Pendampingan Mandiri oleh ASN -->
 @foreach($activeAssignments as $assign)
 <div class="modal fade" id="modalPeriod{{ $assign->id }}" tabindex="-1" aria-labelledby="modalPeriodLabel{{ $assign->id }}" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -518,15 +512,21 @@
                         </div>
                     </div>
 
-                    <!-- Shortcut Pilihan Cepat Durasi -->
+                    <!-- Shortcut Pilihan Cepat Durasi (Sesuai SE: 56 Hari Balita / 90 Hari Bumil KEK) -->
+                    @php
+                        $isAssignBumil = $assign->items->contains('target_type', 'pregnant_mother');
+                    @endphp
                     <div class="mt-3">
-                        <label class="form-label small text-muted mb-1 d-block">Pilihan Cepat Durasi Pendampingan:</label>
+                        <label class="form-label small text-muted mb-1 d-block">Pilihan Cepat Durasi Pendampingan (Sesuai SE):</label>
                         <div class="btn-group btn-group-sm w-100" role="group">
-                            <button type="button" class="btn btn-outline-secondary" onclick="setQuickDuration('{{ $assign->id }}', 1)">1 Bulan</button>
-                            <button type="button" class="btn btn-outline-secondary" onclick="setQuickDuration('{{ $assign->id }}', 3)">3 Bulan (Standar)</button>
-                            <button type="button" class="btn btn-outline-secondary" onclick="setQuickDuration('{{ $assign->id }}', 6)">6 Bulan</button>
+                            <button type="button" class="btn {{ !$isAssignBumil ? 'btn-primary fw-semibold' : 'btn-outline-secondary' }}" onclick="setQuickDurationDays('{{ $assign->id }}', 56)">
+                                56 Hari (Balita)
+                            </button>
+                            <button type="button" class="btn {{ $isAssignBumil ? 'btn-primary fw-semibold' : 'btn-outline-secondary' }}" onclick="setQuickDurationDays('{{ $assign->id }}', 90)">
+                                90 Hari (Ibu Hamil KEK)
+                            </button>
                         </div>
-                        <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">*Atau pilih tanggal langsung melalui kalender di atas.</small>
+                        <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">*Standar SE: 56 hari untuk Balita Gizi Kurang dan 90 hari untuk Ibu Hamil KEK, atau pilih tanggal langsung melalui kalender di atas.</small>
                     </div>
                 </div>
                 <div class="modal-footer bg-light py-2">
@@ -590,15 +590,15 @@
 @endforeach
 
 <script>
-function setQuickDuration(assignmentId, months) {
+function setQuickDurationDays(assignmentId, days) {
     const startInput = document.getElementById('start_date_' + assignmentId);
     const endInput = document.getElementById('end_date_' + assignmentId);
     if (!startInput || !endInput) return;
-    
-    let startDate = startInput.value ? new Date(startInput.value) : new Date();
+
+    let startDate = startInput.value ? new Date(startInput.value + 'T00:00:00') : new Date();
     let endDate = new Date(startDate);
-    endDate.setMonth(endDate.getMonth() + parseInt(months));
-    
+    endDate.setDate(endDate.getDate() + parseInt(days, 10));
+
     const yyyy = endDate.getFullYear();
     const mm = String(endDate.getMonth() + 1).padStart(2, '0');
     const dd = String(endDate.getDate()).padStart(2, '0');
@@ -682,6 +682,14 @@ document.addEventListener('DOMContentLoaded', function() {
             const selectVal = this.getAttribute('data-select-val');
             syncEggTarget(type, id, assignId, name, selectVal);
         });
+    });
+
+    // Pastikan modal tidak terjebak di dalam tab-pane yang sedang tidak aktif (penyebab layar blank/gelap)
+    ['modalTelur', 'modalKunjungan', 'modalReleaseSasaran', 'modalCompleteSasaran'].forEach(function(modalId) {
+        const modalEl = document.getElementById(modalId);
+        if (modalEl && modalEl.parentElement !== document.body) {
+            document.body.appendChild(modalEl);
+        }
     });
 });
 </script>

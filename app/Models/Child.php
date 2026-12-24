@@ -120,6 +120,34 @@ class Child extends Model
     {
         return in_array($this->status, ['over_5_years', 'graduated_age', 'excluded']);
     }
+
+    /**
+     * Label status gizi balita yang rapi sesuai terminologi Kemenkes
+     */
+    public function getNutritionStatusLabelAttribute(): string
+    {
+        if ($this->latest_underweight_status === 'gizi_buruk') {
+            return 'Gizi Buruk';
+        }
+
+        $isStunting = $this->latest_stunting_status === 'indikasi_stunting';
+        $isGiziKurang = $this->latest_underweight_status === 'indikasi_underweight'
+            || $this->latest_wasting_status === 'indikasi_wasting';
+
+        if ($isStunting && $isGiziKurang) {
+            return 'Gizi Kurang & Stunting';
+        }
+
+        if ($isStunting) {
+            return 'Stunting';
+        }
+
+        if ($isGiziKurang) {
+            return 'Gizi Kurang';
+        }
+
+        return 'Normal';
+    }
 }
 
 

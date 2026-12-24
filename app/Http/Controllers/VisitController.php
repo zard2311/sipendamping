@@ -62,7 +62,7 @@ class VisitController extends Controller
             'general_condition' => 'required|string',
             'identified_problems' => 'nullable|string',
             'action_taken' => 'nullable|string',
-            'photo' => 'nullable|image|max:3072',
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
         $photoPath = null;

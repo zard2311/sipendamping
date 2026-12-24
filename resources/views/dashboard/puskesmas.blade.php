@@ -118,7 +118,7 @@
                             </small>
                         </div>
                         <span class="badge bg-danger bg-opacity-10 text-danger px-2 py-1">
-                            {{ str_replace('_', ' ', strtoupper($child->latest_underweight_status ?? 'Gizi Kurang')) }}
+                            {{ $child->nutrition_status_label }}
                         </span>
                     </div>
                 @empty

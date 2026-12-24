@@ -97,6 +97,8 @@ class ExcelImportService
             'alamat_lengkap' => 'ALAMAT LENGKAP RT/RW*',
             'status_ekonomi' => 'STATUS EKONOMI (desil_1/desil_2/desil_3/desil_4/non_desil)',
             'bpjs_status' => 'BPJS STATUS (pbi_apbn/pbi_apbd/mandiri/non_bpjs)',
+            'hpht' => 'HPHT (YYYY-MM-DD)',
+            'hpl' => 'HPL (YYYY-MM-DD)',
         ];
 
         $col = 'A';
@@ -201,6 +203,8 @@ class ExcelImportService
             'alamat_lengkap' => 'ALAMAT LENGKAP RT/RW*',
             'status_ekonomi' => 'STATUS EKONOMI (desil_1/desil_2/desil_3/desil_4/non_desil)',
             'bpjs_status' => 'BPJS STATUS (pbi_apbn/pbi_apbd/mandiri/non_bpjs)',
+            'hpht' => 'HPHT (YYYY-MM-DD)',
+            'hpl' => 'HPL (YYYY-MM-DD)',
         ];
 
         $col = 'A';
@@ -228,6 +232,8 @@ class ExcelImportService
             'Jl. Cihanjuang No. 45 RT 01 RW 03',
             'desil_1',
             'pbi_apbn',
+            '2026-08-30',
+            '2027-06-06',
         ];
 
         $row2 = [
@@ -248,6 +254,8 @@ class ExcelImportService
             'Kp. Sariwangi RT 03 RW 02',
             'desil_1',
             'pbi_apbn',
+            '2026-07-19',
+            '2027-04-25',
         ];
 
         $this->fillRowExplicit($sheet, 2, $row1);
@@ -636,8 +644,14 @@ class ExcelImportService
                     $isKek = ($lila > 0 && $lila < 23.5) || str_contains($statusBumil, 'kek');
                     $isAnemia = ($hb > 0 && $hb < 11.0) || str_contains($statusBumil, 'anemia');
 
-                    $hpht = Carbon::now()->subWeeks(max(1, $usiaHamil))->toDateString();
-                    $hpl = Carbon::parse($hpht)->addDays(280)->toDateString();
+                    $rawHpht = $get(['hpht', 'hpht_yyyy_mm_dd'], '');
+                    $rawHpl = $get(['hpl', 'hpl_yyyy_mm_dd'], '');
+                    $hpht = $rawHpht !== ''
+                        ? $this->parseDate($rawHpht, Carbon::now()->subWeeks(max(1, $usiaHamil))->toDateString())
+                        : Carbon::now()->subWeeks(max(1, $usiaHamil))->toDateString();
+                    $hpl = $rawHpl !== ''
+                        ? $this->parseDate($rawHpl, Carbon::parse($hpht)->addDays(280)->toDateString())
+                        : Carbon::parse($hpht)->addDays(280)->toDateString();
 
                     $bumil = PregnantMother::create([
                         'family_member_id' => $member->id,

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Alokasi Wilayah Domisili & Rekap ASN Memilih Sasaran - SIPENDAMPING')
+@section('title', 'Report ASN Pendamping - SIPENDAMPING')
 
 @section('content')
 <div class="mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -10,26 +10,18 @@
             @if(Auth::user()->isAsnPendamping())
                 Pilih Sasaran Dampingan
             @else
-                Alokasi Wilayah Domisili & Pemilihan Sasaran
+                Report ASN Pendamping
             @endif
         </h3>
         <p class="text-muted small m-0">
             @if(Auth::user()->isAsnPendamping())
                 Pilih sasaran keluarga balita gizi kurang atau ibu hamil KEK terdekat dari tempat tinggal Anda sesuai kuota jabatan.
             @else
-                Rekapitulasi ASN yang telah memilih sasaran dampingan serta fitur pemilihan sasaran terdekat berbasis aturan kuota jabatan.
+                Rekapitulasi &amp; unduh laporan (Excel / PDF) ASN yang sudah memilih maupun belum memilih sasaran berdasarkan Perangkat Daerah, Badan, dan Biro.
             @endif
         </p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        @if(Auth::user()->isSuperAdmin() || Auth::user()->isAdminProgram())
-            <form action="{{ route('allocations.reset-all') }}" method="POST" onsubmit="return confirm('PERINGATAN: Apakah Anda yakin ingin mereset seluruh sasaran dampingan ASN? Semua ASN akan berstatus belum memilih sasaran.');" class="d-inline">
-                @csrf
-                <button type="submit" class="btn btn-outline-danger rounded-pill px-3 btn-sm fw-semibold" title="Reset seluruh sasaran dampingan ASN">
-                    <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Seluruh Sasaran ASN
-                </button>
-            </form>
-        @endif
         <a href="{{ route('panduan.pendampingan') }}" class="btn btn-outline-success rounded-pill px-3 btn-sm fw-semibold">
             <i class="bi bi-journal-check me-1"></i> SOP & Alur Pendampingan
         </a>
@@ -169,9 +161,19 @@
     <div class="tab-pane fade {{ $activeTab === 'assigned' ? 'show active' : '' }}" id="content-rekap-asn" role="tabpanel">
         <!-- Form Filter & Pencarian Lengkap (Poin 2 Rapat) -->
         <div class="card card-custom p-4 mb-4 shadow-sm border-0">
-            <h6 class="fw-bold text-dark mb-3">
-                <i class="bi bi-search text-primary me-2"></i> Pencarian Rekap ASN & Sasaran Dampingan
-            </h6>
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h6 class="fw-bold text-dark m-0">
+                    <i class="bi bi-search text-primary me-2"></i> Pencarian Rekap ASN &amp; Sasaran Dampingan
+                </h6>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'assigned', 'format' => 'excel'], request()->only(['opd_id', 'opd_filter', 'search_nip', 'search_opd', 'search_sasaran']))) }}" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+                        <i class="bi bi-file-earmark-excel-fill me-1"></i> Download Excel (.xlsx)
+                    </a>
+                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'assigned', 'format' => 'pdf'], request()->only(['opd_id', 'opd_filter', 'search_nip', 'search_opd', 'search_sasaran']))) }}" class="btn btn-danger btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+                        <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF
+                    </a>
+                </div>
+            </div>
             <form method="GET" action="{{ route('allocations.index') }}">
                 <div class="row g-3">
                     <div class="col-md-3">
@@ -182,15 +184,45 @@
                         </div>
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label small text-muted">Dinas / Unit Kerja:</label>
-                        <div class="input-group input-group-sm">
-                            <span class="input-group-text bg-light border-end-0"><i class="bi bi-building"></i></span>
-                            @if($isLeader ?? (Auth::user()->isPimpinan() || Auth::user()->isJpt()))
+                        <label class="form-label small text-muted">Perangkat Daerah / Badan / Biro:</label>
+                        @if($isLeader ?? (Auth::user()->isPimpinan() || Auth::user()->isJpt()))
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-light border-end-0"><i class="bi bi-building"></i></span>
                                 <input type="text" class="form-control border-start-0 bg-light text-dark fw-semibold" value="{{ $leaderOpdName ?? Auth::user()->asnProfile?->opd?->name }}" readonly>
-                            @else
-                                <input type="text" name="search_opd" class="form-control border-start-0" placeholder="Ketik nama dinas/unit..." value="{{ request('search_opd') }}">
-                            @endif
-                        </div>
+                            </div>
+                        @else
+                            <select name="opd_filter" class="form-select form-select-sm" onchange="this.form.submit()">
+                                <option value="">-- Semua Dinas / Badan / Biro --</option>
+                                @if(!empty($opdGroups['dinas']) && $opdGroups['dinas']->isNotEmpty())
+                                    <optgroup label="Perangkat Daerah (Dinas)">
+                                        @foreach($opdGroups['dinas'] as $o)
+                                            <option value="opd:{{ $o->id }}" {{ request('opd_filter') === 'opd:' . $o->id ? 'selected' : '' }}>{{ $o->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                                @if(!empty($opdGroups['badan']) && $opdGroups['badan']->isNotEmpty())
+                                    <optgroup label="Badan">
+                                        @foreach($opdGroups['badan'] as $o)
+                                            <option value="opd:{{ $o->id }}" {{ request('opd_filter') === 'opd:' . $o->id ? 'selected' : '' }}>{{ $o->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                                @if(!empty($opdGroups['biro']) && $opdGroups['biro']->isNotEmpty())
+                                    <optgroup label="Biro (Sekretariat Daerah)">
+                                        @foreach($opdGroups['biro'] as $b)
+                                            <option value="biro:{{ $b->id }}" {{ request('opd_filter') === 'biro:' . $b->id ? 'selected' : '' }}>{{ $b->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                                @if(!empty($opdGroups['lainnya']) && $opdGroups['lainnya']->isNotEmpty())
+                                    <optgroup label="Perangkat Daerah Lainnya">
+                                        @foreach($opdGroups['lainnya'] as $o)
+                                            <option value="opd:{{ $o->id }}" {{ request('opd_filter') === 'opd:' . $o->id ? 'selected' : '' }}>{{ $o->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                            </select>
+                        @endif
                     </div>
                     <div class="col-md-3">
                         <label class="form-label small text-muted">Nama Sasaran (Balita/Bumil):</label>
@@ -358,9 +390,14 @@
                         @endif
                     </small>
                 </div>
-                <a href="{{ route('allocations.export-unassigned', request()->query()) }}" class="btn btn-outline-success btn-sm rounded-pill px-3 fw-bold">
-                    <i class="bi bi-file-earmark-spreadsheet me-1"></i> Unduh Data Excel / CSV
-                </a>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'unassigned', 'format' => 'excel'], request()->only(['opd_id', 'unassigned_opd_filter', 'unassigned_nip', 'unassigned_opd', 'unassigned_name']))) }}" class="btn btn-success btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+                        <i class="bi bi-file-earmark-excel-fill me-1"></i> Download Excel (.xlsx)
+                    </a>
+                    <a href="{{ route('opd.asn.export', array_merge(['type' => 'unassigned', 'format' => 'pdf'], request()->only(['opd_id', 'unassigned_opd_filter', 'unassigned_nip', 'unassigned_opd', 'unassigned_name']))) }}" class="btn btn-danger btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+                        <i class="bi bi-file-earmark-pdf-fill me-1"></i> Download PDF
+                    </a>
+                </div>
             </div>
             <form method="GET" action="{{ route('allocations.index') }}">
                 <input type="hidden" name="tab" value="unassigned">
@@ -380,15 +417,45 @@
                         </div>
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label small text-muted">Dinas / OPD:</label>
-                        <div class="input-group input-group-sm">
-                            <span class="input-group-text bg-light border-end-0"><i class="bi bi-building"></i></span>
-                            @if($isLeader ?? (Auth::user()->isPimpinan() || Auth::user()->isJpt()))
+                        <label class="form-label small text-muted">Dinas / Badan / Biro:</label>
+                        @if($isLeader ?? (Auth::user()->isPimpinan() || Auth::user()->isJpt()))
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-light border-end-0"><i class="bi bi-building"></i></span>
                                 <input type="text" class="form-control border-start-0 bg-light text-dark fw-semibold" value="{{ $leaderOpdName ?? Auth::user()->asnProfile?->opd?->name }}" readonly>
-                            @else
-                                <input type="text" name="unassigned_opd" class="form-control border-start-0" placeholder="Nama dinas..." value="{{ request('unassigned_opd') }}">
-                            @endif
-                        </div>
+                            </div>
+                        @else
+                            <select name="unassigned_opd_filter" class="form-select form-select-sm" onchange="this.form.submit()">
+                                <option value="">-- Semua Dinas / Badan / Biro --</option>
+                                @if(!empty($opdGroups['dinas']) && $opdGroups['dinas']->isNotEmpty())
+                                    <optgroup label="Perangkat Daerah (Dinas)">
+                                        @foreach($opdGroups['dinas'] as $o)
+                                            <option value="opd:{{ $o->id }}" {{ request('unassigned_opd_filter') === 'opd:' . $o->id ? 'selected' : '' }}>{{ $o->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                                @if(!empty($opdGroups['badan']) && $opdGroups['badan']->isNotEmpty())
+                                    <optgroup label="Badan">
+                                        @foreach($opdGroups['badan'] as $o)
+                                            <option value="opd:{{ $o->id }}" {{ request('unassigned_opd_filter') === 'opd:' . $o->id ? 'selected' : '' }}>{{ $o->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                                @if(!empty($opdGroups['biro']) && $opdGroups['biro']->isNotEmpty())
+                                    <optgroup label="Biro (Sekretariat Daerah)">
+                                        @foreach($opdGroups['biro'] as $b)
+                                            <option value="biro:{{ $b->id }}" {{ request('unassigned_opd_filter') === 'biro:' . $b->id ? 'selected' : '' }}>{{ $b->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                                @if(!empty($opdGroups['lainnya']) && $opdGroups['lainnya']->isNotEmpty())
+                                    <optgroup label="Perangkat Daerah Lainnya">
+                                        @foreach($opdGroups['lainnya'] as $o)
+                                            <option value="opd:{{ $o->id }}" {{ request('unassigned_opd_filter') === 'opd:' . $o->id ? 'selected' : '' }}>{{ $o->name }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
+                            </select>
+                        @endif
                     </div>
                     <div class="col-md-2">
                         <label class="form-label small text-muted">Jabatan / Golongan:</label>
@@ -997,9 +1064,9 @@
                     <div class="mt-3">
                         <label class="form-label small text-muted mb-1 d-block">Pilihan Cepat Durasi Pendampingan (SE):</label>
                         <div class="btn-group btn-group-sm w-100" role="group">
-                            <button type="button" class="btn btn-outline-secondary" onclick="setQuickAssignDays(56)">56 Hari (Balita)</button>
-                            <button type="button" class="btn btn-outline-secondary active" onclick="setQuickAssignDays(90)">90 Hari (Bumil KEK)</button>
-                            <button type="button" class="btn btn-outline-secondary" onclick="setQuickAssignDuration(6)">6 Bulan</button>
+                            <button type="button" id="btnQuick56" class="btn btn-outline-secondary" onclick="setQuickAssignDays(56)">56 Hari (Balita)</button>
+                            <button type="button" id="btnQuick90" class="btn btn-outline-secondary active" onclick="setQuickAssignDays(90)">90 Hari (Bumil KEK)</button>
+                            <button type="button" id="btnQuick6m" class="btn btn-outline-secondary" onclick="setQuickAssignDuration(6)">6 Bulan</button>
                         </div>
                         <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">*Standar SE: 56 hari untuk Balita Gizi Kurang dan 90 hari untuk Ibu Hamil KEK.</small>
                     </div>
@@ -1189,6 +1256,18 @@
         }
     });
 
+    function updateQuickDurationActive(activeId) {
+        ['btnQuick56', 'btnQuick90', 'btnQuick6m'].forEach(function (id) {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            if (id === activeId) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+    }
+
     function setQuickAssignDays(days) {
         const startInput = document.getElementById('assign_start_date');
         const endInput = document.getElementById('assign_end_date');
@@ -1202,6 +1281,14 @@
         const mm = String(endDate.getMonth() + 1).padStart(2, '0');
         const dd = String(endDate.getDate()).padStart(2, '0');
         endInput.value = `${yyyy}-${mm}-${dd}`;
+
+        if (parseInt(days) === 56) {
+            updateQuickDurationActive('btnQuick56');
+        } else if (parseInt(days) === 90) {
+            updateQuickDurationActive('btnQuick90');
+        } else {
+            updateQuickDurationActive('');
+        }
     }
 
     function setQuickAssignDuration(months) {
@@ -1217,6 +1304,8 @@
         const mm = String(endDate.getMonth() + 1).padStart(2, '0');
         const dd = String(endDate.getDate()).padStart(2, '0');
         endInput.value = `${yyyy}-${mm}-${dd}`;
+
+        updateQuickDurationActive(parseInt(months) === 6 ? 'btnQuick6m' : '');
     }
 </script>
 @endpush

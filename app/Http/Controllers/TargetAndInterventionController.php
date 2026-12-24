@@ -125,11 +125,21 @@ class TargetAndInterventionController extends Controller
                 'member.family.village.subDistrict.district',
                 'activeAssignmentItem.assignment.asnProfile.opd',
                 'activeAssignmentItem.assignment.asnProfile.user',
-                'latestMonitoring'
+                'latestMonitoring',
+                'excludedByUser',
             ]);
 
             if ($user->isPuskesmas()) {
                 $this->applyPuskesmasScope($query, $user);
+            }
+
+            if ($targetStatusFilter === 'active') {
+                $query->where('status', 'pregnant')->whereNull('excluded_at');
+            } elseif ($targetStatusFilter === 'excluded') {
+                $query->where(function ($q) {
+                    $q->whereNotNull('excluded_at')
+                      ->orWhereIn('status', ['delivered', 'aborted', 'moved']);
+                });
             }
 
             if ($search) {
@@ -165,16 +175,22 @@ class TargetAndInterventionController extends Controller
             $pregnantMothers = $query->latest('id')->paginate(15)->withQueryString();
         }
 
-        // Hitung Deteksi Balita Lewat Usia 5 Tahun (>= 60 Bulan)
+        // Hitung Deteksi Balita Lewat Usia 5 Tahun (>= 60 Bulan) & Status Aktif/Dikeluarkan
         $qOverAge = Child::where('status', 'active')
             ->whereHas('member', fn($m) => $m->where('birth_date', '<=', $cutoff5Years));
         $qActiveChildren = Child::where('status', 'active');
         $qExcludedChildren = Child::whereIn('status', ['over_5_years', 'graduated_age', 'excluded']);
+        $qActiveBumil = PregnantMother::where('status', 'pregnant')->whereNull('excluded_at');
+        $qExcludedBumil = PregnantMother::where(function ($q) {
+            $q->whereNotNull('excluded_at')->orWhereIn('status', ['delivered', 'aborted', 'moved']);
+        });
 
         if ($user->isPuskesmas()) {
             $this->applyPuskesmasScope($qOverAge, $user);
             $this->applyPuskesmasScope($qActiveChildren, $user);
             $this->applyPuskesmasScope($qExcludedChildren, $user);
+            $this->applyPuskesmasScope($qActiveBumil, $user);
+            $this->applyPuskesmasScope($qExcludedBumil, $user);
 
             $qBalita = Child::query();
             $this->applyPuskesmasScope($qBalita, $user);
@@ -196,11 +212,14 @@ class TargetAndInterventionController extends Controller
         $overAgeActiveCount = $qOverAge->count();
         $totalActiveChildren = $qActiveChildren->count();
         $totalExcludedChildren = $qExcludedChildren->count();
+        $totalActiveBumil = $qActiveBumil->count();
+        $totalExcludedBumil = $qExcludedBumil->count();
 
         return view('targets.index', compact(
             'tab', 'children', 'pregnantMothers', 'totalGiziKurang', 'totalBumilKek',
             'districts', 'subDistricts', 'selectedAsn', 'overAgeActiveCount',
-            'totalActiveChildren', 'totalExcludedChildren', 'ageFilter', 'targetStatusFilter'
+            'totalActiveChildren', 'totalExcludedChildren', 'totalActiveBumil', 'totalExcludedBumil',
+            'ageFilter', 'targetStatusFilter'
         ));
     }
 
@@ -212,6 +231,43 @@ class TargetAndInterventionController extends Controller
         $query->whereHas('member.family', function ($f) use ($user) {
             $user->scopePuskesmasFamilyQuery($f);
         });
+    }
+
+    /**
+     * API Auto-Search ASN Pendamping (Nama / NIP) untuk Modal Tambah Sasaran Manual
+     */
+    public function searchAsn(Request $request)
+    {
+        $this->authorizeAdminAction();
+
+        $q = trim((string) $request->query('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json([]);
+        }
+
+        $results = AsnProfile::with(['opd', 'jabatan'])
+            ->withCount('activeAssignments')
+            ->where(function ($query) use ($q) {
+                $query->where('name', 'like', "%{$q}%")
+                      ->orWhere('nip', 'like', "%{$q}%");
+            })
+            ->orderBy('name', 'asc')
+            ->limit(15)
+            ->get()
+            ->map(function ($asn) {
+                $rules = $asn->getQuotaRules();
+                return [
+                    'id' => $asn->id,
+                    'name' => $asn->name,
+                    'nip' => $asn->nip,
+                    'opd' => $asn->opd?->name ?? '-',
+                    'jabatan' => $asn->jabatan?->name ?? 'ASN',
+                    'active_count' => $asn->active_assignments_count,
+                    'quota_total' => $rules['total'] ?? (int) ($asn->quota_target ?? 1),
+                ];
+            });
+
+        return response()->json($results);
     }
 
     /**
@@ -229,19 +285,27 @@ class TargetAndInterventionController extends Controller
             'name' => 'required|string|max:255',
             'nik' => 'nullable|string|max:20',
             'gender' => 'nullable|in:L,P',
-            'birth_date' => 'required|date',
+            'birth_date' => 'nullable|date',
             'head_of_family_name' => 'required|string|max:255',
-            'kk_number' => 'nullable|string|max:20',
+            'kk_number' => 'nullable|string|max:30',
+            'phone_number' => 'nullable|string|max:30',
             'district_id' => 'required|exists:districts,id',
             'sub_district_id' => 'nullable|exists:sub_districts,id',
             'village_id' => 'nullable|exists:villages,id',
-            'address' => 'required|string|max:500',
-            'weight_kg' => 'nullable|numeric|min:1|max:50',
-            'height_cm' => 'nullable|numeric|min:30|max:150',
+            'address' => 'nullable|string|max:500',
+            'posyandu' => 'nullable|string|max:120',
+            'puskesmas' => 'nullable|string|max:120',
+            'economic_status' => 'nullable|in:desil_1,desil_2,desil_3,desil_4,non_desil',
+            'bpjs_status' => 'nullable|in:pbi_apbn,pbi_apbd,mandiri,non_bpjs',
+            'weight_kg' => 'nullable|numeric|min:0.5|max:60',
+            'height_cm' => 'nullable|numeric|min:20|max:160',
             'nutrition_status' => 'nullable|in:gizi_kurang,gizi_buruk,stunting,normal',
             'gestational_age_weeks' => 'nullable|integer|min:1|max:45',
-            'lila' => 'nullable|numeric|min:10|max:50',
-            'hb' => 'nullable|numeric|min:3|max:20',
+            'lila' => 'nullable|numeric|min:0|max:100',
+            'hb' => 'nullable|numeric|min:0|max:30',
+            'hpht' => 'nullable|date',
+            'hpl' => 'nullable|date',
+            'asn_profile_id' => 'nullable|exists:asn_profiles,id',
         ]);
 
         DB::beginTransaction();
@@ -260,14 +324,26 @@ class TargetAndInterventionController extends Controller
                 $kkNumber = '32' . date('ym') . str_pad((string) mt_rand(1, 9999999999), 10, '0', STR_PAD_LEFT);
             }
 
+            $fullAddress = trim($validated['address']);
+            if (!empty($validated['posyandu']) && !str_contains(strtolower($fullAddress), 'posyandu')) {
+                $fullAddress .= ' (Posyandu: ' . trim($validated['posyandu']) . ')';
+            }
+            if (!empty($validated['puskesmas']) && !str_contains(strtolower($fullAddress), 'pusk')) {
+                $fullAddress .= ' (Pusk: ' . trim($validated['puskesmas']) . ')';
+            }
+
+            $economicStatus = $validated['economic_status'] ?? 'desil_1';
+            $bpjsStatus = $validated['bpjs_status'] ?? 'pbi_apbn';
+
             $family = Family::create([
                 'family_card_number' => $kkNumber,
                 'head_of_family_name' => $validated['head_of_family_name'],
+                'phone_number' => $validated['phone_number'] ?? null,
                 'village_id' => $villageId,
-                'address' => $validated['address'],
-                'economic_status' => 'desil_1',
-                'is_poor_family' => true,
-                'bpjs_status' => 'pbi_apbn',
+                'address' => $fullAddress,
+                'economic_status' => $economicStatus,
+                'is_poor_family' => $economicStatus !== 'non_desil',
+                'bpjs_status' => $bpjsStatus,
             ]);
 
             $nik = preg_replace('/[^0-9]/', '', (string) ($validated['nik'] ?? ''));
@@ -276,13 +352,17 @@ class TargetAndInterventionController extends Controller
             }
 
             $isBalita = $validated['target_type'] === 'balita';
+            $birthDate = !empty($validated['birth_date'])
+                ? $validated['birth_date']
+                : ($isBalita ? now()->subYears(2)->toDateString() : '1995-01-01');
+
             $member = FamilyMember::create([
                 'family_id' => $family->id,
                 'nik' => $nik,
                 'name' => $validated['name'],
                 'relationship_status' => $isBalita ? 'anak' : 'ibu',
                 'gender' => $isBalita ? ($validated['gender'] ?? 'L') : 'P',
-                'birth_date' => $validated['birth_date'],
+                'birth_date' => $birthDate,
             ]);
 
             if ($isBalita) {
@@ -300,7 +380,7 @@ class TargetAndInterventionController extends Controller
                     'status' => 'active',
                 ]);
 
-                $ageMonths = max(0, (int) Carbon::parse($validated['birth_date'])->diffInMonths(now()));
+                $ageMonths = max(0, (int) Carbon::parse($birthDate)->diffInMonths(now()));
                 ChildMeasurement::create([
                     'child_id' => $child->id,
                     'measurement_date' => now()->toDateString(),
@@ -313,13 +393,14 @@ class TargetAndInterventionController extends Controller
                     'status_bb_tb' => $nutritionStatus === 'gizi_buruk' ? 'gizi_buruk' : ($nutritionStatus === 'gizi_kurang' ? 'gizi_kurang' : 'gizi_baik'),
                     'recorded_by' => $user->id,
                 ]);
+                $bumil = null;
             } else {
                 $weeks = (int) ($validated['gestational_age_weeks'] ?? 16);
-                $hpht = now()->subWeeks($weeks)->toDateString();
-                $hpl = Carbon::parse($hpht)->addDays(280)->toDateString();
+                $hpht = !empty($validated['hpht']) ? $validated['hpht'] : now()->subWeeks($weeks)->toDateString();
+                $hpl = !empty($validated['hpl']) ? $validated['hpl'] : Carbon::parse($hpht)->addDays(280)->toDateString();
                 $lila = (float) ($validated['lila'] ?? 21.5);
                 $hb = (float) ($validated['hb'] ?? 10.5);
-                PregnantMother::create([
+                $bumil = PregnantMother::create([
                     'family_member_id' => $member->id,
                     'hpht' => $hpht,
                     'hpl' => $hpl,
@@ -330,6 +411,31 @@ class TargetAndInterventionController extends Controller
                     'is_anemia_indicator' => $hb < 11.0,
                     'status' => 'pregnant',
                 ]);
+                $child = null;
+            }
+
+            if (!empty($validated['asn_profile_id'])) {
+                $asnProfile = AsnProfile::find($validated['asn_profile_id']);
+                if ($asnProfile) {
+                    $startDate = now()->toDateString();
+                    $endDate = now()->addDays($isBalita ? 56 : 90)->toDateString();
+                    $assignment = Assignment::create([
+                        'asn_profile_id' => $asnProfile->id,
+                        'family_id' => $family->id,
+                        'start_date' => $startDate,
+                        'end_date' => $endDate,
+                        'status' => 'active',
+                        'assigned_by' => $user->id,
+                        'notes' => "Dialokasikan langsung saat tambah sasaran manual oleh {$user->name}",
+                    ]);
+
+                    AssignmentItem::create([
+                        'assignment_id' => $assignment->id,
+                        'target_type' => $isBalita ? 'child' : 'pregnant_mother',
+                        'child_id' => $child?->id,
+                        'pregnant_mother_id' => $bumil?->id,
+                    ]);
+                }
             }
 
             AuditLog::create([
@@ -376,11 +482,22 @@ class TargetAndInterventionController extends Controller
             ->with('status', $result['message']);
     }
 
+    private function authorizeAdminAction()
+    {
+        $user = Auth::user();
+        if (!$user || (!$user->isSuperAdmin() && !$user->isAdminProgram())) {
+            abort(403, 'Aksi ini hanya dapat dilakukan oleh Admin Program atau Super Administrator.');
+        }
+
+        return $user;
+    }
+
     /**
      * Keluarkan Sasaran Balita (Single Action)
      */
     public function excludeChildTarget(Request $request, $id)
     {
+        $this->authorizeAdminAction();
         $request->validate([
             'reason' => 'required|string|max:150',
             'notes' => 'nullable|string|max:500',
@@ -397,7 +514,7 @@ class TargetAndInterventionController extends Controller
 
         $child->update([
             'status' => $newStatus,
-            'exclusion_reason' => $request->reason,
+            'exclusion_reason' => mb_substr($request->reason, 0, 100),
             'exclusion_notes' => $request->notes,
             'excluded_at' => now(),
             'excluded_by' => Auth::id(),
@@ -423,7 +540,7 @@ class TargetAndInterventionController extends Controller
             if (!$hasOtherActiveChild && !$hasPregnantMother) {
                 $family->update([
                     'validation_status' => 'invalid',
-                    'validation_reason' => 'Semua sasaran balita telah dikeluarkan: ' . $request->reason,
+                    'validation_reason' => mb_substr('Dikeluarkan: ' . $request->reason, 0, 50),
                 ]);
             }
         }
@@ -444,6 +561,8 @@ class TargetAndInterventionController extends Controller
      */
     public function restoreChildTarget(Request $request, $id)
     {
+        $this->authorizeAdminAction();
+
         $child = Child::with('member.family')->findOrFail($id);
 
         $oldValues = $child->only(['status', 'exclusion_reason', 'exclusion_notes', 'excluded_at', 'excluded_by']);
@@ -473,6 +592,460 @@ class TargetAndInterventionController extends Controller
 
         $childName = $child->member?->name ?? 'Balita';
         return back()->with('status', "Sasaran balita {$childName} berhasil dipulihkan kembali ke sasaran aktif.");
+    }
+
+    /**
+     * Edit Data Sasaran Balita (Khusus Admin & Super Admin)
+     */
+    public function updateChildTarget(Request $request, $id)
+    {
+        $this->authorizeAdminAction();
+
+        $child = Child::with(['member.family', 'latestMeasurement'])->findOrFail($id);
+        $member = $child->member;
+        $family = $member->family;
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'nik' => 'nullable|string|max:30',
+            'gender' => 'required|in:L,P',
+            'birth_date' => 'required|date',
+            'head_of_family_name' => 'required|string|max:255',
+            'kk_number' => 'nullable|string|max:30',
+            'phone_number' => 'nullable|string|max:30',
+            'district_id' => 'nullable|exists:districts,id',
+            'sub_district_id' => 'nullable|exists:sub_districts,id',
+            'village_id' => 'nullable|exists:villages,id',
+            'address' => 'nullable|string|max:500',
+            'posyandu' => 'nullable|string|max:150',
+            'puskesmas' => 'nullable|string|max:150',
+            'economic_status' => 'nullable|in:desil_1,desil_2,desil_3,desil_4,non_desil',
+            'bpjs_status' => 'nullable|in:pbi_apbn,pbi_apbd,mandiri,non_bpjs',
+            'weight_kg' => 'nullable|numeric|min:0.5|max:60',
+            'height_cm' => 'nullable|numeric|min:20|max:160',
+            'nutrition_status' => 'nullable|in:gizi_kurang,gizi_buruk,stunting,normal',
+            'asn_profile_id' => 'nullable|exists:asn_profiles,id',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            if ($family) {
+                $familyUpdate = [
+                    'head_of_family_name' => $validated['head_of_family_name'],
+                    'address' => $this->buildAddressWithFaskes(
+                        ($validated['address'] ?? '') !== '' ? $validated['address'] : ($family->address ?? '-'),
+                        $validated['posyandu'] ?? null,
+                        $validated['puskesmas'] ?? null
+                    ),
+                ];
+                if (!empty($validated['kk_number'])) {
+                    $cleanKk = preg_replace('/[^0-9]/', '', $validated['kk_number']);
+                    if ($cleanKk !== '') {
+                        $familyUpdate['family_card_number'] = $cleanKk;
+                    }
+                }
+                if (array_key_exists('phone_number', $validated)) {
+                    $familyUpdate['phone_number'] = $validated['phone_number'];
+                }
+                if (!empty($validated['village_id'])) {
+                    $familyUpdate['village_id'] = $validated['village_id'];
+                } elseif (!empty($validated['sub_district_id'])) {
+                    $vId = Village::where('sub_district_id', $validated['sub_district_id'])->value('id');
+                    if ($vId) {
+                        $familyUpdate['village_id'] = $vId;
+                    }
+                } elseif (!empty($validated['district_id'])) {
+                    $sId = SubDistrict::where('district_id', $validated['district_id'])->value('id');
+                    $vId = $sId ? Village::where('sub_district_id', $sId)->value('id') : null;
+                    if ($vId) {
+                        $familyUpdate['village_id'] = $vId;
+                    }
+                }
+                if (!empty($validated['economic_status'])) {
+                    $familyUpdate['economic_status'] = $validated['economic_status'];
+                    $familyUpdate['is_poor_family'] = $validated['economic_status'] !== 'non_desil';
+                }
+                if (!empty($validated['bpjs_status'])) {
+                    $familyUpdate['bpjs_status'] = $validated['bpjs_status'];
+                }
+                $family->update($familyUpdate);
+            }
+
+            $memberData = [
+                'name' => $validated['name'],
+                'gender' => $validated['gender'],
+                'birth_date' => $validated['birth_date'],
+            ];
+            $nikError = $this->prepareMemberNikUpdate($member, $validated['nik'] ?? null, $memberData);
+            if ($nikError !== null) {
+                DB::rollBack();
+                return redirect()->back()->withInput()->with('error', $nikError);
+            }
+            $member->update($memberData);
+
+            if (!empty($validated['nutrition_status'])) {
+                $ns = $validated['nutrition_status'];
+                $child->update([
+                    'latest_wasting_status' => in_array($ns, ['gizi_kurang', 'gizi_buruk']) ? 'indikasi_wasting' : 'normal',
+                    'latest_stunting_status' => $ns === 'stunting' ? 'indikasi_stunting' : 'normal',
+                    'latest_underweight_status' => $ns === 'gizi_buruk' ? 'gizi_buruk' : ($ns === 'gizi_kurang' ? 'indikasi_underweight' : 'normal'),
+                    'overall_risk_level' => $ns === 'gizi_buruk' ? 'high' : ($ns === 'normal' ? 'low' : 'medium'),
+                ]);
+            }
+
+            if (isset($validated['weight_kg']) || isset($validated['height_cm'])) {
+                $latest = $child->latestMeasurement;
+                $ageMonths = max(0, (int) Carbon::parse($validated['birth_date'])->diffInMonths(now()));
+                $ns = $validated['nutrition_status'] ?? 'gizi_kurang';
+                $statusBbTb = $ns === 'gizi_buruk' ? 'gizi_buruk' : ($ns === 'gizi_kurang' ? 'gizi_kurang' : 'gizi_baik');
+                if ($latest) {
+                    $latest->update([
+                        'age_in_months' => $ageMonths,
+                        'weight' => $validated['weight_kg'] ?? $latest->weight,
+                        'height' => $validated['height_cm'] ?? $latest->height,
+                        'status_bb_tb' => $statusBbTb,
+                    ]);
+                } else {
+                    ChildMeasurement::create([
+                        'child_id' => $child->id,
+                        'measurement_date' => now()->toDateString(),
+                        'age_in_months' => $ageMonths,
+                        'weight' => $validated['weight_kg'] ?? 8.5,
+                        'height' => $validated['height_cm'] ?? 75.0,
+                        'status_bb_tb' => $statusBbTb,
+                        'recorded_by' => auth()->id(),
+                    ]);
+                }
+            }
+
+            if ($request->has('asn_profile_id')) {
+                $this->syncTargetAsnAssignment(
+                    $child,
+                    'child',
+                    $family,
+                    !empty($validated['asn_profile_id']) ? (int) $validated['asn_profile_id'] : null
+                );
+            }
+
+            AuditLogService::log('child_target_updated', $child, [], $validated);
+            DB::commit();
+
+            return redirect()->back()
+                ->with('status', "Data sasaran balita {$validated['name']} berhasil diperbarui.");
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal memperbarui data sasaran balita: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Edit Data Sasaran Ibu Hamil KEK (Khusus Admin & Super Admin)
+     */
+    public function updateBumilTarget(Request $request, $id)
+    {
+        $this->authorizeAdminAction();
+
+        $bumil = PregnantMother::with('member.family')->findOrFail($id);
+        $member = $bumil->member;
+        $family = $member->family;
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'nik' => 'nullable|string|max:30',
+            'birth_date' => 'nullable|date',
+            'head_of_family_name' => 'required|string|max:255',
+            'kk_number' => 'nullable|string|max:30',
+            'phone_number' => 'nullable|string|max:30',
+            'district_id' => 'nullable|exists:districts,id',
+            'sub_district_id' => 'nullable|exists:sub_districts,id',
+            'village_id' => 'nullable|exists:villages,id',
+            'address' => 'nullable|string|max:500',
+            'posyandu' => 'nullable|string|max:150',
+            'puskesmas' => 'nullable|string|max:150',
+            'economic_status' => 'nullable|in:desil_1,desil_2,desil_3,desil_4,non_desil',
+            'bpjs_status' => 'nullable|in:pbi_apbn,pbi_apbd,mandiri,non_bpjs',
+            'gestational_age_weeks' => 'nullable|integer|min:0|max:45',
+            'initial_lila' => 'nullable|numeric|min:0|max:100',
+            'initial_hb' => 'nullable|numeric|min:0|max:30',
+            'hpht' => 'nullable|date',
+            'hpl' => 'nullable|date',
+            'asn_profile_id' => 'nullable|exists:asn_profiles,id',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            if ($family) {
+                $familyUpdate = [
+                    'head_of_family_name' => $validated['head_of_family_name'],
+                    'address' => $this->buildAddressWithFaskes(
+                        ($validated['address'] ?? '') !== '' ? $validated['address'] : ($family->address ?? '-'),
+                        $validated['posyandu'] ?? null,
+                        $validated['puskesmas'] ?? null
+                    ),
+                ];
+                if (!empty($validated['kk_number'])) {
+                    $cleanKk = preg_replace('/[^0-9]/', '', $validated['kk_number']);
+                    if ($cleanKk !== '') {
+                        $familyUpdate['family_card_number'] = $cleanKk;
+                    }
+                }
+                if (array_key_exists('phone_number', $validated)) {
+                    $familyUpdate['phone_number'] = $validated['phone_number'];
+                }
+                if (!empty($validated['village_id'])) {
+                    $familyUpdate['village_id'] = $validated['village_id'];
+                } elseif (!empty($validated['sub_district_id'])) {
+                    $vId = Village::where('sub_district_id', $validated['sub_district_id'])->value('id');
+                    if ($vId) {
+                        $familyUpdate['village_id'] = $vId;
+                    }
+                } elseif (!empty($validated['district_id'])) {
+                    $sId = SubDistrict::where('district_id', $validated['district_id'])->value('id');
+                    $vId = $sId ? Village::where('sub_district_id', $sId)->value('id') : null;
+                    if ($vId) {
+                        $familyUpdate['village_id'] = $vId;
+                    }
+                }
+                if (!empty($validated['economic_status'])) {
+                    $familyUpdate['economic_status'] = $validated['economic_status'];
+                    $familyUpdate['is_poor_family'] = $validated['economic_status'] !== 'non_desil';
+                }
+                if (!empty($validated['bpjs_status'])) {
+                    $familyUpdate['bpjs_status'] = $validated['bpjs_status'];
+                }
+                $family->update($familyUpdate);
+            }
+
+            $memberData = [
+                'name' => $validated['name'],
+            ];
+            if (!empty($validated['birth_date'])) {
+                $memberData['birth_date'] = $validated['birth_date'];
+            }
+            $nikError = $this->prepareMemberNikUpdate($member, $validated['nik'] ?? null, $memberData);
+            if ($nikError !== null) {
+                DB::rollBack();
+                return redirect()->back()->withInput()->with('error', $nikError);
+            }
+            $member->update($memberData);
+
+            $lila = isset($validated['initial_lila']) ? (float) $validated['initial_lila'] : (float) $bumil->initial_lila;
+            $hb = isset($validated['initial_hb']) ? (float) $validated['initial_hb'] : (float) $bumil->initial_hb;
+            $weeks = isset($validated['gestational_age_weeks']) ? (int) $validated['gestational_age_weeks'] : (int) $bumil->gestational_age_weeks_init;
+            $hpht = $validated['hpht'] ?? ($bumil->hpht ? $bumil->hpht->toDateString() : now()->subWeeks(max(1, $weeks))->toDateString());
+            $hpl = $validated['hpl'] ?? Carbon::parse($hpht)->addDays(280)->toDateString();
+
+            $bumil->update([
+                'gestational_age_weeks_init' => $weeks,
+                'initial_lila' => $lila,
+                'initial_hb' => $hb,
+                'is_kek_indicator' => $lila > 0 && $lila < 23.5,
+                'is_anemia_indicator' => $hb > 0 && $hb < 11.0,
+                'hpht' => $hpht,
+                'hpl' => $hpl,
+            ]);
+
+            if ($request->has('asn_profile_id')) {
+                $this->syncTargetAsnAssignment(
+                    $bumil,
+                    'pregnant_mother',
+                    $family,
+                    !empty($validated['asn_profile_id']) ? (int) $validated['asn_profile_id'] : null
+                );
+            }
+
+            AuditLogService::log('bumil_target_updated', $bumil, [], $validated);
+            DB::commit();
+
+            return redirect()->back()
+                ->with('status', "Data sasaran ibu hamil {$validated['name']} berhasil diperbarui.");
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->with('error', 'Gagal memperbarui data sasaran ibu hamil: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Validasi & siapkan pembaruan NIK (termasuk membersihkan bentrok pada data soft-deleted
+     * dan menampilkan pesan error jelas jika NIK sudah dipakai sasaran aktif lain).
+     */
+    private function prepareMemberNikUpdate(FamilyMember $member, ?string $rawNik, array &$memberData): ?string
+    {
+        $rawNik = trim((string) ($rawNik ?? ''));
+        if ($rawNik === '' || $rawNik === $member->nik) {
+            return null;
+        }
+
+        $cleanNik = preg_replace('/[^0-9]/', '', $rawNik);
+        if ($cleanNik === '') {
+            return 'Format NIK tidak valid. Harap masukkan angka NIK (16 digit).';
+        }
+
+        if ($cleanNik === $member->nik) {
+            return null;
+        }
+
+        $existing = FamilyMember::withTrashed()
+            ->where('nik', $cleanNik)
+            ->where('id', '!=', $member->id)
+            ->first();
+
+        if ($existing) {
+            if ($existing->trashed()) {
+                // Bebaskan unique index dari data yang sudah dihapus (soft delete)
+                $existing->update([
+                    'nik' => 'DEL-' . $existing->id . '-' . substr($existing->nik, 0, 16),
+                ]);
+            } else {
+                return "NIK {$cleanNik} sudah terdaftar pada sasaran aktif lain ({$existing->name}). Perubahan NIK tidak dapat disimpan.";
+            }
+        }
+
+        $memberData['nik'] = $cleanNik;
+
+        return null;
+    }
+
+    private function buildAddressWithFaskes(string $address, ?string $posyandu, ?string $puskesmas): string
+    {
+        $clean = preg_replace('/\s*\((?:Posyandu|Puskesmas|Pusk)\s*:?[^)]*\)/i', '', $address);
+        $clean = trim((string) $clean, " \t\n\r\0\x0B,");
+
+        $pos = trim((string) ($posyandu ?? ''));
+        if ($pos !== '' && $pos !== '-') {
+            $clean .= ' (Posyandu: ' . $pos . ')';
+        }
+
+        $pusk = trim((string) ($puskesmas ?? ''));
+        if ($pusk !== '' && $pusk !== '-') {
+            $clean .= ' (Pusk: ' . $pusk . ')';
+        }
+
+        return $clean;
+    }
+
+    private function syncTargetAsnAssignment($target, string $targetType, ?Family $family, ?int $asnProfileId): void
+    {
+        $currentItem = $target->activeAssignmentItem;
+        if ($currentItem && $currentItem->assignment && (int) $currentItem->assignment->asn_profile_id === (int) $asnProfileId) {
+            return;
+        }
+
+        if ($currentItem) {
+            $oldAssignment = $currentItem->assignment;
+            $currentItem->delete();
+            if ($oldAssignment && $oldAssignment->items()->count() === 0) {
+                $oldAssignment->update([
+                    'status' => 'cancelled',
+                    'notes' => ($oldAssignment->notes ? $oldAssignment->notes . ' | ' : '') . 'Diubah melalui edit data sasaran',
+                ]);
+            }
+        }
+
+        if ($asnProfileId && $family) {
+            $asnProfile = AsnProfile::find($asnProfileId);
+            if ($asnProfile) {
+                $user = Auth::user();
+                $assignment = Assignment::create([
+                    'asn_profile_id' => $asnProfile->id,
+                    'family_id' => $family->id,
+                    'start_date' => now()->toDateString(),
+                    'end_date' => now()->addDays($targetType === 'child' ? 56 : 90)->toDateString(),
+                    'status' => 'active',
+                    'assigned_by' => $user?->id,
+                    'notes' => 'Dialokasikan melalui edit data sasaran oleh ' . ($user?->name ?? 'Admin'),
+                ]);
+
+                AssignmentItem::create([
+                    'assignment_id' => $assignment->id,
+                    'target_type' => $targetType,
+                    'child_id' => $targetType === 'child' ? $target->id : null,
+                    'pregnant_mother_id' => $targetType === 'pregnant_mother' ? $target->id : null,
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Keluarkan Sasaran Ibu Hamil KEK (Khusus Admin & Super Admin)
+     */
+    public function excludeBumilTarget(Request $request, $id)
+    {
+        $this->authorizeAdminAction();
+
+        $request->validate([
+            'reason' => 'required|string|max:150',
+            'notes' => 'nullable|string|max:500',
+        ], [
+            'reason.required' => 'Pilih atau masukkan alasan pengeluaran sasaran.',
+        ]);
+
+        $bumil = PregnantMother::with(['member.family', 'activeAssignmentItem.assignment'])->findOrFail($id);
+        $oldValues = $bumil->only(['status', 'exclusion_reason', 'exclusion_notes', 'excluded_at', 'excluded_by']);
+
+        $reasonLower = strtolower($request->reason);
+        $newStatus = str_contains($reasonLower, 'melahirkan')
+            ? 'delivered'
+            : ((str_contains($reasonLower, 'abortus') || str_contains($reasonLower, 'keguguran')) ? 'aborted' : 'moved');
+
+        $bumil->update([
+            'status' => $newStatus,
+            'exclusion_reason' => $request->reason,
+            'exclusion_notes' => $request->notes,
+            'excluded_at' => now(),
+            'excluded_by' => Auth::id(),
+        ]);
+
+        // Lepaskan penugasan ASN aktif jika ada
+        if ($bumil->activeAssignmentItem) {
+            $assignment = $bumil->activeAssignmentItem->assignment;
+            $bumil->activeAssignmentItem->delete();
+            if ($assignment && $assignment->items()->count() === 0) {
+                $assignment->update([
+                    'status' => 'completed',
+                    'notes' => ($assignment->notes ? $assignment->notes . ' | ' : '') . 'Sasaran ibu hamil dikeluarkan: ' . $request->reason,
+                ]);
+            }
+        }
+
+        AuditLogService::log(
+            'bumil_target_excluded',
+            $bumil,
+            $oldValues,
+            $bumil->only(['status', 'exclusion_reason', 'exclusion_notes', 'excluded_at', 'excluded_by'])
+        );
+
+        $bumilName = $bumil->member?->name ?? 'Ibu Hamil';
+        return back()->with('status', "Sasaran ibu hamil {$bumilName} berhasil dikeluarkan dari sasaran aktif.");
+    }
+
+    /**
+     * Pulihkan Sasaran Ibu Hamil KEK ke Aktif (Khusus Admin & Super Admin)
+     */
+    public function restoreBumilTarget(Request $request, $id)
+    {
+        $this->authorizeAdminAction();
+
+        $bumil = PregnantMother::with('member.family')->findOrFail($id);
+        $oldValues = $bumil->only(['status', 'exclusion_reason', 'exclusion_notes', 'excluded_at', 'excluded_by']);
+
+        $bumil->update([
+            'status' => 'pregnant',
+            'exclusion_reason' => null,
+            'exclusion_notes' => null,
+            'excluded_at' => null,
+            'excluded_by' => null,
+        ]);
+
+        AuditLogService::log(
+            'bumil_target_restored',
+            $bumil,
+            $oldValues,
+            $bumil->only(['status', 'exclusion_reason', 'exclusion_notes', 'excluded_at', 'excluded_by'])
+        );
+
+        $bumilName = $bumil->member?->name ?? 'Ibu Hamil';
+        return back()->with('status', "Sasaran ibu hamil {$bumilName} berhasil dipulihkan kembali ke sasaran aktif.");
     }
 
     /**

@@ -6,7 +6,7 @@
 <div class="mb-4 d-flex justify-content-between align-items-center">
     <div>
         <h3 class="fw-bold brand-font text-dark m-0">Program Distribusi Telur Nutrisi</h3>
-        <p class="text-muted small m-0">Pemenuhan 2 Butir Telur / Hari untuk Balita Sasaran Pendampingan ASN</p>
+        <p class="text-muted small m-0">Pemenuhan 2 Butir Telur / Hari untuk Balita Gizi Kurang &amp; Ibu Hamil KEK Sasaran Pendampingan ASN</p>
     </div>
     <button class="btn btn-warning text-dark fw-bold rounded-pill px-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalCatatTelur">
         <i class="bi bi-plus-circle-fill me-1"></i> Catat Distribusi Telur
@@ -25,20 +25,44 @@
                 </div>
                 <div class="modal-body p-4">
                     <div class="mb-3">
-                        <label class="form-label small fw-bold">Pilih Balita Sasaran</label>
-                        <select name="child_id" class="form-select" id="selectChildModal" required>
-                            <option value="">-- Pilih Balita --</option>
-                            @foreach($activeAssignments as $assign)
-                                @foreach($assign->items->where('target_type', 'child') as $item)
-                                    @if($item->child)
-                                        <option value="{{ $item->child->id }}" data-assign="{{ $assign->id }}">
-                                            👶 {{ $item->child->member->name }} (KK: {{ $assign->family->head_of_family_name }})
+                        <label class="form-label small fw-bold">Pilih Sasaran (Balita / Ibu Hamil KEK)</label>
+                        <select class="form-select" id="selectTargetEggModal" required>
+                            <option value="">-- Pilih Balita atau Ibu Hamil KEK --</option>
+                            @php
+                                $balitaOptions = [];
+                                $bumilOptions = [];
+                                foreach ($activeAssignments as $assign) {
+                                    foreach ($assign->items as $item) {
+                                        if ($item->target_type === 'child' && $item->child) {
+                                            $balitaOptions[] = ['assign' => $assign, 'child' => $item->child];
+                                        } elseif ($item->target_type === 'pregnant_mother' && $item->pregnantMother) {
+                                            $bumilOptions[] = ['assign' => $assign, 'bumil' => $item->pregnantMother];
+                                        }
+                                    }
+                                }
+                            @endphp
+                            @if(!empty($balitaOptions))
+                                <optgroup label="👶 Balita Gizi Kurang">
+                                    @foreach($balitaOptions as $opt)
+                                        <option value="child_{{ $opt['child']->id }}" data-type="child" data-id="{{ $opt['child']->id }}" data-assign="{{ $opt['assign']->id }}">
+                                            👶 {{ $opt['child']->member->name }} (KK: {{ $opt['assign']->family->head_of_family_name }})
                                         </option>
-                                    @endif
-                                @endforeach
-                            @endforeach
+                                    @endforeach
+                                </optgroup>
+                            @endif
+                            @if(!empty($bumilOptions))
+                                <optgroup label="🤰 Ibu Hamil KEK">
+                                    @foreach($bumilOptions as $opt)
+                                        <option value="bumil_{{ $opt['bumil']->id }}" data-type="pregnant_mother" data-id="{{ $opt['bumil']->id }}" data-assign="{{ $opt['assign']->id }}">
+                                            🤰 {{ $opt['bumil']->member->name }} (KK: {{ $opt['assign']->family->head_of_family_name }})
+                                        </option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
                         </select>
-                        <input type="hidden" name="assignment_id" id="inputAssignModal" value="{{ $activeAssignments->first()?->id }}">
+                        <input type="hidden" name="assignment_id" id="inputAssignModal" value="">
+                        <input type="hidden" name="child_id" id="inputChildIdModal" value="">
+                        <input type="hidden" name="pregnant_mother_id" id="inputBumilIdModal" value="">
                     </div>
 
                     <div class="row g-2 mb-3">
@@ -56,7 +80,8 @@
                         <label class="form-label small fw-bold"><i class="bi bi-truck me-1 text-primary"></i> Konfirmasi Pengiriman Telur</label>
                         <select name="delivery_method" class="form-select" required>
                             <option value="diantar_langsung">🛵 1. Diantar langsung ke sasaran</option>
-                            <option value="melalui_kader">👥 2. Dikirim melalui kader</option>
+                            <option value="melalui_kader">👥 2. Melalui kader posyandu</option>
+                            <option value="kemitraan_umkm">🏪 3. Melalui kemitraan dengan UMKM lokal (warung setempat)</option>
                         </select>
                     </div>
 
@@ -141,7 +166,7 @@
         <div class="card card-custom p-4 text-center border-start border-4 border-info">
             <div class="text-muted small fw-semibold">Target Bulanan (2 Butir/Hari)</div>
             <div class="fs-2 fw-bold text-dark mt-1">{{ $targetMonthly }} <small class="fs-6 text-muted">butir</small></div>
-            <small class="text-muted">{{ $totalChildren }} Balita × 2 butir × {{ \Carbon\Carbon::now()->daysInMonth }} hari</small>
+            <small class="text-muted">{{ $totalTargets ?? $totalChildren }} Sasaran ({{ $totalChildren }} Balita, {{ $totalBumil ?? 0 }} Bumil) × 2 butir × {{ \Carbon\Carbon::now()->daysInMonth }} hari</small>
         </div>
     </div>
 
@@ -182,6 +207,7 @@
                     <th>Pengiriman & Bukti</th>
                     <th>Catatan / Keterangan</th>
                     <th>ASN Pendamping</th>
+                    <th class="text-center">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -204,7 +230,11 @@
                             <div>
                                 @if($dist->delivery_method === 'melalui_kader')
                                     <span class="badge bg-info bg-opacity-10 text-info border border-info-subtle px-2 py-1 rounded-pill" style="font-size: 0.775rem;">
-                                        <i class="bi bi-people-fill me-1"></i> Melalui Kader
+                                        <i class="bi bi-people-fill me-1"></i> Melalui Kader Posyandu
+                                    </span>
+                                @elseif($dist->delivery_method === 'kemitraan_umkm')
+                                    <span class="badge bg-warning bg-opacity-15 text-dark border border-warning-subtle px-2 py-1 rounded-pill" style="font-size: 0.775rem;">
+                                        <i class="bi bi-shop me-1 text-warning"></i> Kemitraan UMKM Lokal
                                     </span>
                                 @else
                                     <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle px-2 py-1 rounded-pill" style="font-size: 0.775rem;">
@@ -227,10 +257,36 @@
                             <div class="small fw-semibold text-dark">{{ $dist->assignment->asnProfile->name ?? '-' }}</div>
                             <small class="text-muted">{{ $dist->assignment->asnProfile->opd->code ?? '-' }}</small>
                         </td>
+                        <td class="text-center">
+                            @php
+                                $currentUser = Auth::user();
+                                $canEditDist = $currentUser->isSuperAdmin()
+                                    || $currentUser->isAdminProgram()
+                                    || ($currentUser->asnProfile && (int) $dist->assignment?->asn_profile_id === (int) $currentUser->asnProfile->id);
+                            @endphp
+                            @if($canEditDist)
+                                <button type="button"
+                                    class="btn btn-outline-primary btn-sm rounded-pill px-3 btn-edit-telur"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalEditTelur"
+                                    data-update-url="{{ route('eggs.update', $dist->id) }}"
+                                    data-recipient="{{ $dist->recipient_name }}"
+                                    data-date="{{ $dist->distribution_date->format('Y-m-d') }}"
+                                    data-quantity="{{ $dist->quantity_given }}"
+                                    data-method="{{ $dist->delivery_method ?? 'diantar_langsung' }}"
+                                    data-notes="{{ $dist->notes ?? '' }}"
+                                    data-has-photo="{{ $dist->proof_photo_path ? '1' : '0' }}"
+                                    title="Edit Catatan Telur">
+                                    <i class="bi bi-pencil-square me-1"></i> Edit
+                                </button>
+                            @else
+                                <span class="text-muted small">-</span>
+                            @endif
+                        </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="text-center py-4 text-muted">
+                        <td colspan="7" class="text-center py-4 text-muted">
                             Belum ada riwayat distribusi telur yang tercatat pada bulan ini.
                         </td>
                     </tr>
@@ -244,13 +300,85 @@
     </div>
 </div>
 
+<!-- Modal Edit Catatan Distribusi Telur -->
+<div class="modal fade" id="modalEditTelur" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form id="formEditTelur" method="POST" enctype="multipart/form-data" class="modal-content border-0 shadow">
+            @csrf
+            @method('PUT')
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2"></i> Edit Catatan Distribusi Telur</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="alert alert-primary bg-primary bg-opacity-10 border-primary border-opacity-25 py-2 px-3 small rounded-3 mb-3">
+                    <div class="text-muted" style="font-size: 0.74rem;">Sasaran Penerima Telur:</div>
+                    <strong id="editTelurRecipient" class="text-dark">-</strong>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Tanggal Distribusi</label>
+                        <input type="date" name="distribution_date" id="editTelurDate" class="form-control" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">Jumlah Butir Telur</label>
+                        <input type="number" name="quantity_given" id="editTelurQuantity" class="form-control" min="1" max="500" required>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold"><i class="bi bi-truck me-1 text-primary"></i> Konfirmasi Pengiriman Telur</label>
+                    <select name="delivery_method" id="editTelurMethod" class="form-select" required>
+                        <option value="diantar_langsung">🛵 1. Diantar langsung ke sasaran</option>
+                        <option value="melalui_kader">👥 2. Melalui kader posyandu</option>
+                        <option value="kemitraan_umkm">🏪 3. Melalui kemitraan dengan UMKM lokal (warung setempat)</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold"><i class="bi bi-camera me-1 text-primary"></i> Ganti Foto Bukti Pengiriman (Opsional)</label>
+                    <input type="file" name="proof_photo" class="form-control" accept="image/jpeg,image/png,image/webp">
+                    <small id="editTelurPhotoHint" class="text-muted d-block mt-1" style="font-size: 0.75rem;">Kosongkan jika tidak ingin mengganti foto bukti (JPG/PNG/WebP, maks 5MB).</small>
+                </div>
+
+                <div class="mb-0">
+                    <label class="form-label small fw-bold">Catatan / Keterangan</label>
+                    <textarea name="notes" id="editTelurNotes" class="form-control" rows="2" placeholder="Contoh: Koreksi jumlah telur yang diserahkan..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-secondary rounded-pill px-3" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold"><i class="bi bi-save me-1"></i> Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
-    document.getElementById('selectChildModal')?.addEventListener('change', function() {
+    document.getElementById('selectTargetEggModal')?.addEventListener('change', function() {
         const selected = this.options[this.selectedIndex];
-        const assignId = selected.getAttribute('data-assign');
-        if(assignId) {
-            document.getElementById('inputAssignModal').value = assignId;
-        }
+        const assignId = selected?.getAttribute('data-assign') || '';
+        const targetType = selected?.getAttribute('data-type') || '';
+        const targetId = selected?.getAttribute('data-id') || '';
+
+        document.getElementById('inputAssignModal').value = assignId;
+        document.getElementById('inputChildIdModal').value = targetType === 'child' ? targetId : '';
+        document.getElementById('inputBumilIdModal').value = targetType === 'pregnant_mother' ? targetId : '';
+    });
+
+    document.querySelectorAll('.btn-edit-telur').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.getElementById('formEditTelur').action = this.dataset.updateUrl;
+            document.getElementById('editTelurRecipient').textContent = this.dataset.recipient || '-';
+            document.getElementById('editTelurDate').value = this.dataset.date || '';
+            document.getElementById('editTelurQuantity').value = this.dataset.quantity || 1;
+            document.getElementById('editTelurMethod').value = this.dataset.method || 'diantar_langsung';
+            document.getElementById('editTelurNotes').value = this.dataset.notes || '';
+            document.getElementById('editTelurPhotoHint').textContent = this.dataset.hasPhoto === '1'
+                ? 'Foto bukti sudah tersimpan. Kosongkan jika tidak ingin mengganti foto (JPG/PNG/WebP, maks 5MB).'
+                : 'Belum ada foto bukti. Unggah foto baru jika diperlukan (JPG/PNG/WebP, maks 5MB).';
+        });
     });
 </script>
 @endsection

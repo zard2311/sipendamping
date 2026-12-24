@@ -1,5 +1,24 @@
 @extends('layouts.app')
 
+@push('styles')
+<style>
+    #bumil-tab.active {
+        background: linear-gradient(135deg, #d63384 0%, #ad1457 100%) !important;
+        color: #ffffff !important;
+        box-shadow: 0 4px 12px rgba(214, 51, 132, 0.35);
+    }
+    #bumil-tab:not(.active):hover {
+        background-color: #fdf2f8 !important;
+        color: #be185d !important;
+    }
+    .table-bumil-pink thead th {
+        background-color: #fce7f3 !important;
+        color: #9d174d !important;
+        border-color: #fbcfe8 !important;
+    }
+</style>
+@endpush
+
 @section('title', 'Import Data Excel Sasaran & ASN - SIPENDAMPING')
 
 @section('content')
@@ -237,7 +256,7 @@
 
                         <div class="card-body p-4">
                             <div class="table-responsive" style="max-height: 380px; overflow-y: auto;">
-                                <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.85rem;">
+                                <table class="table table-sm table-bordered align-middle mb-0 table-bumil-pink" style="font-size: 0.85rem;">
                                     <thead class="bg-light text-muted">
                                         <tr>
                                             <th>Nama Kolom Header</th>
@@ -320,6 +339,11 @@
                                             <td class="fw-bold">status_ekonomi</td>
                                             <td><span class="badge bg-secondary">Opsional</span></td>
                                             <td>Pilihan: <code>desil_1</code>, <code>desil_2</code>, <code>desil_3</code>, <code>desil_4</code>, <code>non_desil</code>.</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-bold">bpjs_status</td>
+                                            <td><span class="badge bg-secondary">Opsional</span></td>
+                                            <td>Pilihan: <code>pbi_apbn</code>, <code>pbi_apbd</code>, <code>mandiri</code>, <code>non_bpjs</code>.</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -407,7 +431,7 @@
 
                         <div class="card-body p-4">
                             <div class="table-responsive" style="max-height: 380px; overflow-y: auto;">
-                                <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.85rem;">
+                                <table class="table table-sm table-bordered align-middle mb-0 table-bumil-pink" style="font-size: 0.85rem;">
                                     <thead class="bg-light text-muted">
                                         <tr>
                                             <th>Nama Kolom Header</th>
@@ -490,6 +514,16 @@
                                             <td class="fw-bold">status_ekonomi</td>
                                             <td><span class="badge bg-secondary">Opsional</span></td>
                                             <td>Pilihan: <code>desil_1</code>, <code>desil_2</code>, <code>desil_3</code>, <code>desil_4</code>, <code>non_desil</code>.</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-bold">bpjs_status</td>
+                                            <td><span class="badge bg-secondary">Opsional</span></td>
+                                            <td>Pilihan: <code>pbi_apbn</code>, <code>pbi_apbd</code>, <code>mandiri</code>, <code>non_bpjs</code>.</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="fw-bold">hpht &amp; hpl</td>
+                                            <td><span class="badge bg-secondary">Opsional</span></td>
+                                            <td>Format <code>YYYY-MM-DD</code> (otomatis dihitung dari usia kehamilan jika dikosongkan).</td>
                                         </tr>
                                     </tbody>
                                 </table>

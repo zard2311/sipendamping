@@ -437,7 +437,7 @@
             <h5 class="fw-bold brand-font text-dark m-0">
                 <i class="bi bi-trophy-fill text-warning me-2"></i> Peringkat Keterlibatan OPD dalam Pendampingan
             </h5>
-            <small class="text-muted">Peringkat keterlibatan seluruh {{ $opdsRanking->total() }} Organisasi Perangkat Daerah berdasarkan jumlah pegawai yang telah memilih sasaran</small>
+            <small class="text-muted">Peringkat keterlibatan seluruh {{ $opdsRanking->total() }} Perangkat Daerah, Badan &amp; Biro berdasarkan jumlah pegawai yang telah memilih sasaran</small>
         </div>
         <a href="{{ route('allocations.index') }}" class="btn btn-outline-primary btn-sm rounded-pill px-3.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5">
             <i class="bi bi-eye"></i>
@@ -450,7 +450,7 @@
             <thead class="table-light">
                 <tr class="small text-uppercase text-muted" style="letter-spacing: 0.5px;">
                     <th style="width: 8%;" class="text-center">Rank</th>
-                    <th style="width: 45%;">Nama Dinas / OPD</th>
+                    <th style="width: 45%;">Nama Dinas / Badan / Biro</th>
                     <th style="width: 17%;" class="text-center">Total Pegawai</th>
                     <th style="width: 15%;" class="text-center">Sudah Memilih</th>
                     <th style="width: 15%;" class="text-center">Persentase</th>
@@ -475,7 +475,12 @@
                         </td>
                         <td>
                             <div class="fw-bold text-dark">{{ $opd->name }}</div>
-                            <small class="text-muted">Kode: <code>{{ $opd->code }}</code></small>
+                            @if(!empty($opd->is_biro))
+                                <span class="badge bg-info bg-opacity-10 text-info border border-info-subtle rounded-pill me-1" style="font-size: 0.68rem;">Biro</span>
+                                <small class="text-muted">{{ $opd->parent_opd_name }}</small>
+                            @else
+                                <small class="text-muted">Kode: <code>{{ $opd->code }}</code></small>
+                            @endif
                         </td>
                         <td class="text-center fw-semibold text-dark">{{ number_format($opd->asn_profiles_count) }} ASN</td>
                         <td class="text-center">

@@ -7,9 +7,29 @@
             <h3 class="fw-bold text-dark m-0"><i class="bi bi-diagram-3-fill text-primary me-2"></i>Pemantauan Capaian Perangkat Daerah (OPD)</h3>
             <p class="text-muted m-0">Rekapitulasi dan peringkat partisipasi ASN, kuota pendampingan, serta realisasi distribusi telur seluruh OPD Pemprov Jawa Barat.</p>
         </div>
-        <a href="{{ route('opd.monitoring.export', request()->query()) }}" class="btn btn-success rounded-pill px-4 fw-semibold shadow-sm">
-            <i class="bi bi-filetype-csv me-1"></i> Ekspor CSV
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            <div class="dropdown">
+                <button class="btn btn-primary btn-sm rounded-pill px-3 py-2 fw-semibold dropdown-toggle shadow-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-download me-1"></i> Rekap Sudah Memilih
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 small">
+                    <li><a class="dropdown-item" href="{{ route('opd.asn.export', ['type' => 'assigned', 'format' => 'excel']) }}"><i class="bi bi-file-earmark-excel-fill text-success me-2"></i> Semua OPD — Excel (.xlsx)</a></li>
+                    <li><a class="dropdown-item" href="{{ route('opd.asn.export', ['type' => 'assigned', 'format' => 'pdf']) }}"><i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i> Semua OPD — PDF (.pdf)</a></li>
+                </ul>
+            </div>
+            <div class="dropdown">
+                <button class="btn btn-outline-danger btn-sm rounded-pill px-3 py-2 fw-semibold dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="bi bi-person-x me-1"></i> Rekap Belum Memilih
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 small">
+                    <li><a class="dropdown-item" href="{{ route('opd.asn.export', ['type' => 'unassigned', 'format' => 'excel']) }}"><i class="bi bi-file-earmark-excel-fill text-success me-2"></i> Semua OPD — Excel (.xlsx)</a></li>
+                    <li><a class="dropdown-item" href="{{ route('opd.asn.export', ['type' => 'unassigned', 'format' => 'pdf']) }}"><i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i> Semua OPD — PDF (.pdf)</a></li>
+                </ul>
+            </div>
+            <a href="{{ route('opd.monitoring.export', request()->query()) }}" class="btn btn-success btn-sm rounded-pill px-3 py-2 fw-semibold shadow-sm">
+                <i class="bi bi-filetype-csv me-1"></i> Ekspor Ringkasan OPD
+            </a>
+        </div>
     </div>
 
     <!-- 6 KPI Global -->
@@ -116,7 +136,7 @@
                             <th style="width: 170px;">Partisipasi</th>
                             <th class="text-center">Sasaran Aktif</th>
                             <th class="text-center">Telur (Butir)</th>
-                            <th class="text-center pe-4">Drill-down</th>
+                            <th class="text-center pe-4">Rekap &amp; Download</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -125,7 +145,12 @@
                                 <td class="ps-4 fw-bold text-muted">#{{ $idx + 1 }}</td>
                                 <td>
                                     <div class="fw-bold text-dark">{{ $row['name'] }}</div>
-                                    <small class="text-muted">{{ $row['code'] }}</small>
+                                    @if(!empty($row['is_biro']))
+                                        <span class="badge bg-info bg-opacity-10 text-info border border-info-subtle rounded-pill me-1" style="font-size: 0.68rem;">Biro</span>
+                                        <small class="text-muted">{{ $row['parent_opd_name'] }}</small>
+                                    @else
+                                        <small class="text-muted">{{ $row['code'] }}</small>
+                                    @endif
                                 </td>
                                 <td class="text-center">
                                     <span class="fw-bold text-dark">{{ number_format($row['active_asn']) }}</span> / {{ number_format($row['total_asn']) }}
@@ -143,9 +168,25 @@
                                 </td>
                                 <td class="text-center fw-semibold">{{ number_format($row['egg_realization']) }}</td>
                                 <td class="text-center pe-4">
-                                    <a href="{{ route('admin.asn.index', ['opd' => $row['name']]) }}" class="btn btn-outline-primary btn-sm rounded-pill px-3">
-                                        <i class="bi bi-box-arrow-up-right me-1"></i> Lihat ASN
-                                    </a>
+                                    <div class="d-inline-flex align-items-center gap-1">
+                                        <a href="{{ route('admin.asn.index', ['opd' => $row['name']]) }}" class="btn btn-outline-primary btn-sm rounded-pill px-2.5">
+                                            <i class="bi bi-box-arrow-up-right me-1"></i> ASN
+                                        </a>
+                                        <div class="dropdown">
+                                            <button class="btn btn-outline-success btn-sm rounded-pill px-2.5 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Unduh Rekap Pegawai OPD ini">
+                                                <i class="bi bi-download"></i>
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 small">
+                                                <li class="dropdown-header fw-bold text-success">Sudah Memilih + Sasaran</li>
+                                                <li><a class="dropdown-item" href="{{ route('opd.asn.export', array_filter(['type' => 'assigned', 'format' => 'excel', 'opd_id' => $row['id'], 'unit_kerja_id' => $row['unit_kerja_id'] ?? null])) }}"><i class="bi bi-file-earmark-excel-fill text-success me-2"></i> Excel (.xlsx)</a></li>
+                                                <li><a class="dropdown-item" href="{{ route('opd.asn.export', array_filter(['type' => 'assigned', 'format' => 'pdf', 'opd_id' => $row['id'], 'unit_kerja_id' => $row['unit_kerja_id'] ?? null])) }}"><i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i> PDF (.pdf)</a></li>
+                                                <li><hr class="dropdown-divider"></li>
+                                                <li class="dropdown-header fw-bold text-danger">Belum Memilih Sasaran</li>
+                                                <li><a class="dropdown-item" href="{{ route('opd.asn.export', array_filter(['type' => 'unassigned', 'format' => 'excel', 'opd_id' => $row['id'], 'unit_kerja_id' => $row['unit_kerja_id'] ?? null])) }}"><i class="bi bi-file-earmark-excel-fill text-success me-2"></i> Excel (.xlsx)</a></li>
+                                                <li><a class="dropdown-item" href="{{ route('opd.asn.export', array_filter(['type' => 'unassigned', 'format' => 'pdf', 'opd_id' => $row['id'], 'unit_kerja_id' => $row['unit_kerja_id'] ?? null])) }}"><i class="bi bi-file-earmark-pdf-fill text-danger me-2"></i> PDF (.pdf)</a></li>
+                                            </ul>
+                                        </div>
+                                    </div>
                                 </td>
                             </tr>
                         @empty

@@ -27,6 +27,10 @@ class PregnantMother extends Model
         'is_anemia_indicator',
         'chronic_disease_history',
         'status',
+        'exclusion_reason',
+        'exclusion_notes',
+        'excluded_at',
+        'excluded_by',
     ];
 
     protected function casts(): array
@@ -43,6 +47,7 @@ class PregnantMother extends Model
             'initial_hb' => 'decimal:2',
             'is_kek_indicator' => 'boolean',
             'is_anemia_indicator' => 'boolean',
+            'excluded_at' => 'datetime',
         ];
     }
 
@@ -76,6 +81,16 @@ class PregnantMother extends Model
         return $this->hasOne(AssignmentItem::class)->whereHas('assignment', function ($q) {
             $q->where('status', 'active');
         });
+    }
+
+    public function excludedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'excluded_by');
+    }
+
+    public function isExcluded(): bool
+    {
+        return $this->excluded_at !== null || in_array($this->status, ['delivered', 'aborted', 'moved']);
     }
 }
 
