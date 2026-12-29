@@ -126,21 +126,33 @@
                                     @endif
                                 </td>
                                 <td class="text-center pe-4">
-                                    @if($canReset)
-                                        <button type="button"
-                                            class="btn btn-outline-warning btn-sm rounded-pill px-3 fw-semibold text-dark"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#resetPasswordModal"
-                                            data-user-id="{{ $user->id }}"
-                                            data-user-name="{{ $user->name }}"
-                                            data-user-email="{{ $user->email }}"
-                                            data-user-role="{{ $roleMeta['label'] }}"
-                                            data-reset-url="{{ route('admin.users.reset-password', $user->id) }}">
-                                            <i class="bi bi-key-fill me-1"></i> Reset Password
-                                        </button>
-                                    @else
-                                        <span class="text-muted small"><i class="bi bi-lock-fill me-1"></i>Terbatas</span>
-                                    @endif
+                                    <div class="d-inline-flex flex-wrap gap-1 justify-content-center align-items-center">
+                                        @if($canReset)
+                                            <button type="button"
+                                                class="btn btn-outline-warning btn-sm rounded-pill px-3 fw-semibold text-dark"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#resetPasswordModal"
+                                                data-user-id="{{ $user->id }}"
+                                                data-user-name="{{ $user->name }}"
+                                                data-user-email="{{ $user->email }}"
+                                                data-user-role="{{ $roleMeta['label'] }}"
+                                                data-reset-url="{{ route('admin.users.reset-password', $user->id) }}">
+                                                <i class="bi bi-key-fill me-1"></i> Reset Password
+                                            </button>
+                                        @else
+                                            <span class="text-muted small"><i class="bi bi-lock-fill me-1"></i>Terbatas</span>
+                                        @endif
+                                        @if(Auth::user()->isSuperAdmin() && Auth::id() !== $user->id)
+                                            <form action="{{ route('admin.users.destroy', $user->id) }}" method="POST"
+                                                onsubmit="return confirm('PERINGATAN: Yakin ingin menghapus akun user {{ addslashes($user->name) }} ({{ addslashes($user->email) }})?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold" title="Hapus User">
+                                                    <i class="bi bi-trash me-1"></i> Hapus
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @empty

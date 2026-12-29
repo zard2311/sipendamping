@@ -139,6 +139,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/users', [\App\Http\Controllers\Admin\MasterAdminController::class, 'manageUsers'])->name('users.index');
         Route::post('/users', [\App\Http\Controllers\Admin\MasterAdminController::class, 'storeUser'])->name('users.store');
         Route::post('/users/{user}/reset-password', [\App\Http\Controllers\Admin\MasterAdminController::class, 'resetUserPassword'])->name('users.reset-password');
+        Route::delete('/users/{user}', [\App\Http\Controllers\Admin\MasterAdminController::class, 'destroyUser'])->name('users.destroy');
         Route::get('/asn', [\App\Http\Controllers\Admin\MasterAdminController::class, 'manageAsn'])->name('asn.index');
         Route::post('/asn', [\App\Http\Controllers\Admin\MasterAdminController::class, 'storeAsn'])->name('asn.store');
         Route::put('/asn/{user}', [\App\Http\Controllers\Admin\MasterAdminController::class, 'updateAsn'])->name('asn.update');

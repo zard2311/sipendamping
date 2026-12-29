@@ -346,9 +346,16 @@ class TargetAndInterventionController extends Controller
                 'bpjs_status' => $bpjsStatus,
             ]);
 
-            $nik = preg_replace('/[^0-9]/', '', (string) ($validated['nik'] ?? ''));
-            if ($nik === '' || FamilyMember::where('nik', $nik)->exists()) {
-                $nik = '32' . date('ym') . str_pad((string) mt_rand(1, 9999999999), 10, '0', STR_PAD_LEFT);
+            $rawNikInput = trim((string) ($validated['nik'] ?? ''));
+            $nik = ($rawNikInput === '' || $rawNikInput === '-')
+                ? null
+                : preg_replace('/[^0-9]/', '', $rawNikInput);
+            if ($nik === '') {
+                $nik = null;
+            }
+            if ($nik !== null && FamilyMember::where('nik', $nik)->exists()) {
+                DB::rollBack();
+                return back()->withInput()->with('error', "NIK {$nik} sudah terdaftar pada sasaran lain.");
             }
 
             $isBalita = $validated['target_type'] === 'balita';
@@ -872,7 +879,11 @@ class TargetAndInterventionController extends Controller
     private function prepareMemberNikUpdate(FamilyMember $member, ?string $rawNik, array &$memberData): ?string
     {
         $rawNik = trim((string) ($rawNik ?? ''));
-        if ($rawNik === '' || $rawNik === $member->nik) {
+        if ($rawNik === '' || $rawNik === '-') {
+            $memberData['nik'] = null;
+            return null;
+        }
+        if ($rawNik === $member->nik) {
             return null;
         }
 
