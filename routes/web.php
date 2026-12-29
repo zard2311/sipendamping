@@ -99,6 +99,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/telur', [\App\Http\Controllers\EggDistributionController::class, 'index'])->name('eggs.index');
     Route::post('/telur', [\App\Http\Controllers\EggDistributionController::class, 'store'])->name('eggs.store');
     Route::put('/telur/{eggDistribution}', [\App\Http\Controllers\EggDistributionController::class, 'update'])->name('eggs.update');
+    Route::delete('/telur/{eggDistribution}', [\App\Http\Controllers\EggDistributionController::class, 'destroy'])->name('eggs.destroy');
 
     // Modul Log Kunjungan
     Route::get('/kunjungan', [\App\Http\Controllers\VisitController::class, 'index'])->name('visits.index');

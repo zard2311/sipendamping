@@ -194,4 +194,36 @@ class EggDistributionController extends Controller
 
         return redirect()->back()->with('status', 'Catatan distribusi telur berhasil diperbarui menjadi ' . $validated['quantity_given'] . ' butir.');
     }
+
+    /**
+     * Hapus Catatan Distribusi Telur (mencegah / menghapus input ganda)
+     */
+    public function destroy(EggDistribution $eggDistribution)
+    {
+        $user = Auth::user();
+        $eggDistribution->loadMissing('assignment');
+
+        $isAdmin = $user->isSuperAdmin() || $user->isAdminProgram();
+        $isOwner = $user->asnProfile && $eggDistribution->assignment
+            && (int) $eggDistribution->assignment->asn_profile_id === (int) $user->asnProfile->id;
+
+        if (!$isAdmin && !$isOwner) {
+            abort(403, 'Anda tidak memiliki izin untuk menghapus catatan distribusi telur ini.');
+        }
+
+        $oldValues = $eggDistribution->toArray();
+        $qty = $eggDistribution->quantity_given;
+        $date = $eggDistribution->distribution_date
+            ? Carbon::parse($eggDistribution->distribution_date)->format('d M Y')
+            : '-';
+
+        if ($eggDistribution->proof_photo_path && Storage::disk('public')->exists($eggDistribution->proof_photo_path)) {
+            Storage::disk('public')->delete($eggDistribution->proof_photo_path);
+        }
+
+        AuditLogService::log('deleted', $eggDistribution, $oldValues, null);
+        $eggDistribution->delete();
+
+        return redirect()->back()->with('status', "Catatan distribusi telur ({$qty} butir, tanggal {$date}) berhasil dihapus.");
+    }
 }

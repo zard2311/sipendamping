@@ -145,10 +145,19 @@
                             <small class="text-muted d-block mb-1" style="font-size: 0.725rem;">
                                 Target: 2 Butir / Hari
                             </small>
-                            <button type="button" class="btn btn-outline-warning btn-sm rounded-pill py-0 px-2 text-dark fw-semibold" style="font-size: 0.75rem;" 
-                                data-bs-toggle="modal" data-bs-target="#modalTambahTelur{{ $assign->id }}">
-                                <i class="bi bi-plus-circle me-1"></i> Catat Telur
-                            </button>
+                            <div class="d-flex flex-wrap gap-1">
+                                <button type="button" class="btn btn-outline-warning btn-sm rounded-pill py-0 px-2 text-dark fw-semibold" style="font-size: 0.75rem;" 
+                                    data-bs-toggle="modal" data-bs-target="#modalTambahTelur{{ $assign->id }}">
+                                    <i class="bi bi-plus-circle me-1"></i> Catat Telur
+                                </button>
+                                @if($assign->eggDistributions->count() > 0)
+                                    <button type="button" class="btn btn-outline-danger btn-sm rounded-pill py-0 px-2 fw-semibold" style="font-size: 0.75rem;"
+                                        data-bs-toggle="modal" data-bs-target="#modalRiwayatTelur{{ $assign->id }}"
+                                        title="Lihat & hapus input telur yang ganda">
+                                        <i class="bi bi-trash me-1"></i> Hapus ({{ $assign->eggDistributions->count() }})
+                                    </button>
+                                @endif
+                            </div>
                         </td>
                     </tr>
                 @empty
@@ -213,6 +222,62 @@
                 </div>
             </div>
         </div>
+
+        @if($assign->eggDistributions->count() > 0)
+            <div class="modal fade" id="modalRiwayatTelur{{ $assign->id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-content border-0 shadow">
+                        <div class="modal-header bg-danger text-white">
+                            <h6 class="modal-title fw-bold">
+                                <i class="bi bi-trash me-1"></i> Riwayat & Hapus Input Telur — {{ $targetName }}
+                            </h6>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body p-3">
+                            <p class="small text-muted mb-2">
+                                Hapus catatan distribusi telur yang ganda atau salah input. Total saat ini: <strong>{{ $assign->eggDistributions->sum('quantity_given') }} butir</strong>.
+                            </p>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead class="table-light small">
+                                        <tr>
+                                            <th>Tanggal</th>
+                                            <th>Jumlah</th>
+                                            <th>Metode</th>
+                                            <th>Catatan</th>
+                                            <th class="text-center" style="width: 90px;">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="small">
+                                        @foreach($assign->eggDistributions->sortByDesc('distribution_date') as $egg)
+                                            <tr>
+                                                <td class="text-nowrap">{{ $egg->distribution_date ? \Carbon\Carbon::parse($egg->distribution_date)->format('d M Y') : '-' }}</td>
+                                                <td class="fw-bold text-nowrap">{{ $egg->quantity_given }} butir</td>
+                                                <td>{{ $egg->delivery_method ? ucwords(str_replace('_', ' ', $egg->delivery_method)) : '-' }}</td>
+                                                <td class="text-muted">{{ $egg->notes ?: '-' }}</td>
+                                                <td class="text-center">
+                                                    <form action="{{ route('eggs.destroy', $egg->id) }}" method="POST"
+                                                        onsubmit="return confirm('Yakin ingin menghapus catatan {{ $egg->quantity_given }} butir telur tanggal {{ $egg->distribution_date ? \Carbon\Carbon::parse($egg->distribution_date)->format('d M Y') : '-' }}?');">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="btn btn-danger btn-sm py-0 px-2 rounded-pill" style="font-size: 0.72rem;">
+                                                            <i class="bi bi-trash"></i> Hapus
+                                                        </button>
+                                                    </form>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="modal-footer bg-light py-2">
+                            <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" data-bs-dismiss="modal">Tutup</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
     @endforeach
 
     <div class="mt-4">
