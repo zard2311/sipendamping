@@ -266,4 +266,194 @@ class EditEggDistributionTest extends TestCase
             'quantity_given' => 14,
         ]);
     }
+
+    public function test_validation_errors_are_displayed_on_eggs_page(): void
+    {
+        $response = $this->actingAs($this->ownerAsn)
+            ->from(route('eggs.index'))
+            ->followingRedirects()
+            ->put(route('eggs.update', $this->eggDistribution->id), [
+                'distribution_date' => now()->toDateString(),
+                'quantity_given' => 999, // melebihi batas max:500
+                'delivery_method' => 'diantar_langsung',
+            ]);
+
+        $response->assertStatus(200)
+            ->assertSee('Data belum tersimpan')
+            ->assertSee('maksimal 500 butir');
+
+        $this->eggDistribution->refresh();
+        $this->assertSame(30, (int) $this->eggDistribution->quantity_given);
+    }
+
+    public function test_editing_egg_distribution_on_released_assignment_relinks_to_active_assignment_and_updates_dashboard(): void
+    {
+        $ownerProfile = $this->ownerAsn->asnProfile;
+        $child = Child::first();
+        $family = Family::first();
+
+        // Nonaktifkan assignment lama tempat eggDistribution menempel
+        $oldAssignment = $this->eggDistribution->assignment;
+        $oldAssignment->update(['status' => 'released']);
+
+        // Buat assignment aktif baru milik ASN yang sama untuk balita yang sama (seperti kasus pilih ulang)
+        $newActiveAssignment = Assignment::create([
+            'asn_profile_id' => $ownerProfile->id,
+            'family_id' => $family->id,
+            'start_date' => now()->subDays(7)->toDateString(),
+            'end_date' => now()->addDays(49)->toDateString(),
+            'status' => 'active',
+        ]);
+        AssignmentItem::create([
+            'assignment_id' => $newActiveAssignment->id,
+            'target_type' => 'child',
+            'child_id' => $child->id,
+        ]);
+
+        // Sebelum disinkronkan: dashboard menampilkan 0 butir, halaman /telur menampilkan badge Penugasan Lama
+        $this->actingAs($this->ownerAsn)
+            ->get(route('dashboard'))
+            ->assertStatus(200)
+            ->assertSee('Diterima: <strong>0</strong>', false);
+
+        $this->actingAs($this->ownerAsn)
+            ->get(route('eggs.index'))
+            ->assertStatus(200)
+            ->assertSee('Penugasan Lama');
+
+        // Edit catatan telur dari /telur -> otomatis tertaut ke assignment aktif baru
+        $this->actingAs($this->ownerAsn)
+            ->from(route('eggs.index'))
+            ->put(route('eggs.update', $this->eggDistribution->id), [
+                'distribution_date' => now()->toDateString(),
+                'quantity_given' => 14,
+                'delivery_method' => 'diantar_langsung',
+                'notes' => 'Update 14 butir',
+            ])
+            ->assertRedirect(route('eggs.index'))
+            ->assertSessionHas('status');
+
+        $this->eggDistribution->refresh();
+        $this->assertSame($newActiveAssignment->id, (int) $this->eggDistribution->assignment_id);
+        $this->assertSame(14, (int) $this->eggDistribution->quantity_given);
+
+        // Sekarang dashboard langsung mencerminkan 14 butir
+        $this->actingAs($this->ownerAsn)
+            ->get(route('dashboard'))
+            ->assertStatus(200)
+            ->assertSee('Diterima: <strong>14</strong>', false);
+    }
+
+    public function test_store_egg_distribution_blocks_unauthorized_user_and_resolves_active_assignment(): void
+    {
+        $child = Child::first();
+        $family = Family::first();
+        $ownerProfile = $this->ownerAsn->asnProfile;
+
+        // ASN lain tidak boleh mencatat telur untuk sasaran ASN pemilik
+        $this->actingAs($this->otherAsn)
+            ->post(route('eggs.store'), [
+                'assignment_id' => $this->eggDistribution->assignment_id,
+                'child_id' => $child->id,
+                'distribution_date' => now()->toDateString(),
+                'quantity_given' => 10,
+                'delivery_method' => 'diantar_langsung',
+            ])
+            ->assertStatus(403);
+
+        // Jika assignment lama sudah released tetapi ASN pemilik punya assignment aktif baru, store otomatis mengarahkan ke assignment aktif
+        $oldAssignment = $this->eggDistribution->assignment;
+        $oldAssignment->update(['status' => 'released']);
+
+        $newActive = Assignment::create([
+            'asn_profile_id' => $ownerProfile->id,
+            'family_id' => $family->id,
+            'start_date' => now()->subDays(5)->toDateString(),
+            'end_date' => now()->addDays(51)->toDateString(),
+            'status' => 'active',
+        ]);
+        AssignmentItem::create([
+            'assignment_id' => $newActive->id,
+            'target_type' => 'child',
+            'child_id' => $child->id,
+        ]);
+
+        $this->actingAs($this->ownerAsn)
+            ->post(route('eggs.store'), [
+                'assignment_id' => $oldAssignment->id,
+                'child_id' => $child->id,
+                'distribution_date' => now()->toDateString(),
+                'quantity_given' => 12,
+                'delivery_method' => 'diantar_langsung',
+            ])
+            ->assertRedirect(route('eggs.index'));
+
+        $this->assertDatabaseHas('egg_distributions', [
+            'assignment_id' => $newActive->id,
+            'child_id' => $child->id,
+            'quantity_given' => 12,
+        ]);
+    }
+
+    public function test_eggs_index_month_year_filter_and_relink_migration(): void
+    {
+        $ownerProfile = $this->ownerAsn->asnProfile;
+        $child = Child::first();
+        $family = Family::first();
+
+        // Buat skenario orphaned distribution di bulan lalu
+        $lastMonth = now()->subMonthNoOverflow();
+        $oldAssignment = $this->eggDistribution->assignment;
+        $oldAssignment->update(['status' => 'released']);
+
+        $newActive = Assignment::create([
+            'asn_profile_id' => $ownerProfile->id,
+            'family_id' => $family->id,
+            'start_date' => now()->startOfMonth()->toDateString(),
+            'end_date' => now()->addDays(56)->toDateString(),
+            'status' => 'active',
+        ]);
+        AssignmentItem::create([
+            'assignment_id' => $newActive->id,
+            'target_type' => 'child',
+            'child_id' => $child->id,
+        ]);
+
+        $this->eggDistribution->update(['distribution_date' => $lastMonth->toDateString()]);
+
+        // Jalankan migration relink
+        $migration = require database_path('migrations/2026_12_30_230000_relink_orphaned_egg_distributions.php');
+        $migration->up();
+
+        $this->eggDistribution->refresh();
+        $this->assertSame($newActive->id, (int) $this->eggDistribution->assignment_id);
+
+        // Filter bulan lalu menampilkan data bulan lalu
+        $this->actingAs($this->ownerAsn)
+            ->get(route('eggs.index', ['month' => $lastMonth->month, 'year' => $lastMonth->year]))
+            ->assertStatus(200)
+            ->assertSee('30 Butir');
+    }
+
+    public function test_store_egg_distribution_redirects_to_target_month_and_recalculates_dashboard(): void
+    {
+        $ownerProfile = $this->ownerAsn->asnProfile;
+        $otherDate = now()->subMonthNoOverflow();
+
+        $this->actingAs($this->ownerAsn)
+            ->post(route('eggs.store'), [
+                'assignment_id' => $this->eggDistribution->assignment_id,
+                'distribution_date' => $otherDate->toDateString(),
+                'quantity_given' => 14,
+                'delivery_method' => 'melalui_kader',
+                'notes' => 'Catatan bulan sebelumnya',
+            ])
+            ->assertRedirect(route('eggs.index', ['month' => $otherDate->month, 'year' => $otherDate->year]));
+
+        $this->assertDatabaseHas('egg_distributions', [
+            'assignment_id' => $this->eggDistribution->assignment_id,
+            'quantity_given' => 14,
+            'delivery_method' => 'melalui_kader',
+        ]);
+    }
 }

@@ -607,6 +607,31 @@ class AllocationController extends Controller
             ]);
         }
 
+        // Sinkronkan riwayat distribusi telur lama milik ASN yang sama untuk sasaran yang sama
+        // agar realisasi di menu Distribusi Telur dan Dashboard tetap konsisten setelah pilih ulang.
+        $previousAssignmentIds = Assignment::where('asn_profile_id', $asn->id)
+            ->where('id', '!=', $assignment->id)
+            ->where('status', '!=', 'active')
+            ->pluck('id');
+
+        if ($previousAssignmentIds->isNotEmpty()) {
+            \App\Models\EggDistribution::whereIn('assignment_id', $previousAssignmentIds)
+                ->where(function ($q) use ($child, $pregnantMother, $family) {
+                    if ($child) {
+                        $q->orWhere('child_id', $child->id);
+                    }
+                    if ($pregnantMother) {
+                        $q->orWhere('pregnant_mother_id', $pregnantMother->id);
+                    }
+                    $q->orWhere(function ($sub) use ($family) {
+                        $sub->whereNull('child_id')
+                            ->whereNull('pregnant_mother_id')
+                            ->whereHas('assignment', fn($aq) => $aq->where('family_id', $family->id));
+                    });
+                })
+                ->update(['assignment_id' => $assignment->id]);
+        }
+
         $sasaranName = $child ? $child->member->name : ($pregnantMother ? $pregnantMother->member->name : $family->head_of_family_name);
 
         $villageName = $family->village->name ?? 'Wilayah Terdekat';
@@ -871,7 +896,9 @@ class AllocationController extends Controller
             return back()->with('error', 'Hanya Administrator yang berwenang mereset seluruh sasaran.');
         }
 
-        \Illuminate\Support\Facades\DB::statement('PRAGMA foreign_keys = ON;');
+        if (\Illuminate\Support\Facades\DB::getDriverName() === 'sqlite') {
+            \Illuminate\Support\Facades\DB::statement('PRAGMA foreign_keys = ON;');
+        }
         $count = Assignment::count();
         Assignment::query()->delete();
 

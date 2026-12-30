@@ -17,7 +17,7 @@
 <div class="modal fade" id="modalCatatTelur" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
-            <form action="{{ route('eggs.store') }}" method="POST" enctype="multipart/form-data">
+            <form action="{{ route('eggs.store', [], false) }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="modal-header bg-warning text-dark">
                     <h5 class="modal-title fw-bold"><i class="bi bi-egg-fried me-2"></i> Form Distribusi Telur</h5>
@@ -87,8 +87,8 @@
 
                     <div class="mb-3">
                         <label class="form-label small fw-bold"><i class="bi bi-camera me-1 text-primary"></i> Bukti Upload Foto Pengiriman Telur</label>
-                        <input type="file" name="proof_photo" class="form-control" accept="image/*">
-                        <small class="text-muted" style="font-size: 0.75rem;">Unggah foto serah terima telur ke sasaran atau kader (JPG/PNG, maks 3MB)</small>
+                        <input type="file" name="proof_photo" class="form-control" accept="image/jpeg,image/png,image/webp">
+                        <small class="text-muted" style="font-size: 0.75rem;">Unggah foto serah terima telur ke sasaran atau kader (JPG/PNG/WebP, maks 5MB)</small>
                     </div>
 
                     <div class="mb-2">
@@ -166,7 +166,7 @@
         <div class="card card-custom p-4 text-center border-start border-4 border-info">
             <div class="text-muted small fw-semibold">Target Bulanan (2 Butir/Hari)</div>
             <div class="fs-2 fw-bold text-dark mt-1">{{ $targetMonthly }} <small class="fs-6 text-muted">butir</small></div>
-            <small class="text-muted">{{ $totalTargets ?? $totalChildren }} Sasaran ({{ $totalChildren }} Balita, {{ $totalBumil ?? 0 }} Bumil) × 2 butir × {{ \Carbon\Carbon::now()->daysInMonth }} hari</small>
+            <small class="text-muted">{{ $totalTargets ?? $totalChildren }} Sasaran ({{ $totalChildren }} Balita, {{ $totalBumil ?? 0 }} Bumil) × 2 butir × {{ $daysInMonth ?? \Carbon\Carbon::now()->daysInMonth }} hari</small>
         </div>
     </div>
 
@@ -193,9 +193,37 @@
 
 <!-- Tabel Riwayat Distribusi Telur -->
 <div class="card card-custom p-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h5 class="fw-bold brand-font text-dark m-0"><i class="bi bi-clock-history me-2 text-primary"></i> Log Riwayat Penyerahan Telur</h5>
+        <form method="GET" action="{{ route('eggs.index', [], false) }}" class="d-flex flex-wrap align-items-center gap-2">
+            @php
+                $curMonth = $selectedMonth ?? \Carbon\Carbon::now()->month;
+                $curYear = $selectedYear ?? \Carbon\Carbon::now()->year;
+                $months = [
+                    1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+                    5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+                    9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+                ];
+            @endphp
+            <select name="month" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                @foreach($months as $mNum => $mLabel)
+                    <option value="{{ $mNum }}" {{ (int) $curMonth === $mNum ? 'selected' : '' }}>{{ $mLabel }}</option>
+                @endforeach
+            </select>
+            <select name="year" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                @for($y = \Carbon\Carbon::now()->year + 1; $y >= 2024; $y--)
+                    <option value="{{ $y }}" {{ (int) $curYear === $y ? 'selected' : '' }}>{{ $y }}</option>
+                @endfor
+            </select>
+        </form>
     </div>
+
+    @if(isset($orphanDistributionCount) && $orphanDistributionCount > 0)
+        <div class="alert alert-warning border-warning-subtle small py-2 px-3 rounded-3 mb-3">
+            <i class="bi bi-exclamation-triangle-fill me-1 text-warning"></i>
+            Terdapat <strong>{{ $orphanDistributionCount }}</strong> catatan distribusi telur yang masih terhubung ke penugasan lama (dilepas/selesai). Klik <strong>Edit</strong> lalu <strong>Simpan Perubahan</strong> pada baris tersebut untuk menyinkronkannya ke sasaran aktif Anda di Dashboard.
+        </div>
+    @endif
 
     <div class="table-responsive">
         <table class="table table-hover align-middle">
@@ -219,7 +247,12 @@
                         </td>
                         <td>
                             <div class="fw-bold text-dark">{{ $dist->recipient_name }}</div>
-                            <small class="text-muted"><i class="bi bi-geo-alt"></i> {{ $dist->assignment->family->village->name ?? '-' }} (KK: {{ $dist->assignment->family->head_of_family_name ?? '-' }})</small>
+                            <small class="text-muted d-block"><i class="bi bi-geo-alt"></i> {{ $dist->assignment->family->village->name ?? '-' }} (KK: {{ $dist->assignment->family->head_of_family_name ?? '-' }})</small>
+                            @if($dist->assignment && $dist->assignment->status !== 'active')
+                                <span class="badge bg-warning bg-opacity-25 text-dark border border-warning-subtle mt-1" style="font-size: 0.7rem;" title="Catatan ini menempel pada penugasan lama ({{ $dist->assignment->status }}). Klik Edit lalu Simpan untuk menyinkronkan ke penugasan aktif.">
+                                    <i class="bi bi-link-45deg"></i> Penugasan Lama ({{ ucfirst($dist->assignment->status) }})
+                                </span>
+                            @endif
                         </td>
                         <td>
                             <span class="badge bg-warning bg-opacity-25 text-dark fs-6 px-3 py-1 fw-bold">
@@ -270,17 +303,17 @@
                                         class="btn btn-outline-primary btn-sm rounded-pill px-3 btn-edit-telur"
                                         data-bs-toggle="modal"
                                         data-bs-target="#modalEditTelur"
-                                        data-update-url="{{ route('eggs.update', $dist->id) }}"
+                                        data-update-url="{{ route('eggs.update', $dist->id, false) }}"
                                         data-recipient="{{ $dist->recipient_name }}"
                                         data-date="{{ $dist->distribution_date->format('Y-m-d') }}"
                                         data-quantity="{{ $dist->quantity_given }}"
-                                        data-method="{{ $dist->delivery_method ?? 'diantar_langsung' }}"
+                                        data-method="{{ in_array($dist->delivery_method, ['diantar_langsung', 'melalui_kader', 'kemitraan_umkm'], true) ? $dist->delivery_method : 'diantar_langsung' }}"
                                         data-notes="{{ $dist->notes ?? '' }}"
                                         data-has-photo="{{ $dist->proof_photo_path ? '1' : '0' }}"
                                         title="Edit Catatan Telur">
                                         <i class="bi bi-pencil-square me-1"></i> Edit
                                     </button>
-                                    <form action="{{ route('eggs.destroy', $dist->id) }}" method="POST"
+                                    <form action="{{ route('eggs.destroy', $dist->id, false) }}" method="POST"
                                         onsubmit="return confirm('Yakin ingin menghapus catatan {{ $dist->quantity_given }} butir telur tanggal {{ $dist->distribution_date->format('d M Y') }}?');">
                                         @csrf
                                         @method('DELETE')
@@ -365,30 +398,74 @@
     </div>
 </div>
 
+@push('scripts')
 <script>
-    document.getElementById('selectTargetEggModal')?.addEventListener('change', function() {
-        const selected = this.options[this.selectedIndex];
-        const assignId = selected?.getAttribute('data-assign') || '';
-        const targetType = selected?.getAttribute('data-type') || '';
-        const targetId = selected?.getAttribute('data-id') || '';
+    (function () {
+        const ALLOWED_METHODS = ['diantar_langsung', 'melalui_kader', 'kemitraan_umkm'];
 
-        document.getElementById('inputAssignModal').value = assignId;
-        document.getElementById('inputChildIdModal').value = targetType === 'child' ? targetId : '';
-        document.getElementById('inputBumilIdModal').value = targetType === 'pregnant_mother' ? targetId : '';
-    });
+        const targetSelect = document.getElementById('selectTargetEggModal');
+        function syncAddEggModal() {
+            if (!targetSelect) return;
+            const selected = targetSelect.options[targetSelect.selectedIndex];
+            const assignId = selected?.getAttribute('data-assign') || '';
+            const targetType = selected?.getAttribute('data-type') || '';
+            const targetId = selected?.getAttribute('data-id') || '';
 
-    document.querySelectorAll('.btn-edit-telur').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            document.getElementById('formEditTelur').action = this.dataset.updateUrl;
-            document.getElementById('editTelurRecipient').textContent = this.dataset.recipient || '-';
-            document.getElementById('editTelurDate').value = this.dataset.date || '';
-            document.getElementById('editTelurQuantity').value = this.dataset.quantity || 1;
-            document.getElementById('editTelurMethod').value = this.dataset.method || 'diantar_langsung';
-            document.getElementById('editTelurNotes').value = this.dataset.notes || '';
-            document.getElementById('editTelurPhotoHint').textContent = this.dataset.hasPhoto === '1'
+            const assignInput = document.getElementById('inputAssignModal');
+            const childInput = document.getElementById('inputChildIdModal');
+            const bumilInput = document.getElementById('inputBumilIdModal');
+            if (assignInput) assignInput.value = assignId;
+            if (childInput) childInput.value = targetType === 'child' ? targetId : '';
+            if (bumilInput) bumilInput.value = targetType === 'pregnant_mother' ? targetId : '';
+        }
+
+        if (targetSelect) {
+            targetSelect.addEventListener('change', syncAddEggModal);
+            syncAddEggModal();
+        }
+
+        const editModalEl = document.getElementById('modalEditTelur');
+        const editForm = document.getElementById('formEditTelur');
+
+        function populateEditModal(trigger) {
+            if (!trigger || !editForm) return;
+            editForm.setAttribute('action', trigger.getAttribute('data-update-url') || '');
+            document.getElementById('editTelurRecipient').textContent = trigger.getAttribute('data-recipient') || '-';
+            document.getElementById('editTelurDate').value = trigger.getAttribute('data-date') || '';
+            document.getElementById('editTelurQuantity').value = trigger.getAttribute('data-quantity') || 1;
+            const rawMethod = trigger.getAttribute('data-method') || 'diantar_langsung';
+            document.getElementById('editTelurMethod').value = ALLOWED_METHODS.includes(rawMethod) ? rawMethod : 'diantar_langsung';
+            document.getElementById('editTelurNotes').value = trigger.getAttribute('data-notes') || '';
+            document.getElementById('editTelurPhotoHint').textContent = trigger.getAttribute('data-has-photo') === '1'
                 ? 'Foto bukti sudah tersimpan. Kosongkan jika tidak ingin mengganti foto (JPG/PNG/WebP, maks 5MB).'
                 : 'Belum ada foto bukti. Unggah foto baru jika diperlukan (JPG/PNG/WebP, maks 5MB).';
+        }
+
+        if (editModalEl) {
+            editModalEl.addEventListener('show.bs.modal', function (event) {
+                if (event.relatedTarget) {
+                    populateEditModal(event.relatedTarget);
+                }
+            });
+        }
+
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('.btn-edit-telur');
+            if (btn) {
+                populateEditModal(btn);
+            }
         });
-    });
+
+        if (editForm) {
+            editForm.addEventListener('submit', function (e) {
+                const action = editForm.getAttribute('action') || '';
+                if (!action || action.endsWith('/telur')) {
+                    e.preventDefault();
+                    alert('Gagal menentukan data distribusi telur yang akan diubah. Silakan muat ulang halaman dan klik tombol Edit kembali.');
+                }
+            });
+        }
+    })();
 </script>
+@endpush
 @endsection
