@@ -265,20 +265,30 @@
                                     || ($currentUser->asnProfile && (int) $dist->assignment?->asn_profile_id === (int) $currentUser->asnProfile->id);
                             @endphp
                             @if($canEditDist)
-                                <button type="button"
-                                    class="btn btn-outline-primary btn-sm rounded-pill px-3 btn-edit-telur"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#modalEditTelur"
-                                    data-update-url="{{ route('eggs.update', $dist->id) }}"
-                                    data-recipient="{{ $dist->recipient_name }}"
-                                    data-date="{{ $dist->distribution_date->format('Y-m-d') }}"
-                                    data-quantity="{{ $dist->quantity_given }}"
-                                    data-method="{{ $dist->delivery_method ?? 'diantar_langsung' }}"
-                                    data-notes="{{ $dist->notes ?? '' }}"
-                                    data-has-photo="{{ $dist->proof_photo_path ? '1' : '0' }}"
-                                    title="Edit Catatan Telur">
-                                    <i class="bi bi-pencil-square me-1"></i> Edit
-                                </button>
+                                <div class="d-inline-flex gap-1 align-items-center">
+                                    <button type="button"
+                                        class="btn btn-outline-primary btn-sm rounded-pill px-3 btn-edit-telur"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#modalEditTelur"
+                                        data-update-url="{{ route('eggs.update', $dist->id) }}"
+                                        data-recipient="{{ $dist->recipient_name }}"
+                                        data-date="{{ $dist->distribution_date->format('Y-m-d') }}"
+                                        data-quantity="{{ $dist->quantity_given }}"
+                                        data-method="{{ $dist->delivery_method ?? 'diantar_langsung' }}"
+                                        data-notes="{{ $dist->notes ?? '' }}"
+                                        data-has-photo="{{ $dist->proof_photo_path ? '1' : '0' }}"
+                                        title="Edit Catatan Telur">
+                                        <i class="bi bi-pencil-square me-1"></i> Edit
+                                    </button>
+                                    <form action="{{ route('eggs.destroy', $dist->id) }}" method="POST"
+                                        onsubmit="return confirm('Yakin ingin menghapus catatan {{ $dist->quantity_given }} butir telur tanggal {{ $dist->distribution_date->format('d M Y') }}?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3" title="Hapus Catatan Telur">
+                                            <i class="bi bi-trash me-1"></i> Hapus
+                                        </button>
+                                    </form>
+                                </div>
                             @else
                                 <span class="text-muted small">-</span>
                             @endif

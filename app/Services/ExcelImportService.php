@@ -512,23 +512,17 @@ class ExcelImportService
                 // Izinkan nama sasaran kosong tanpa menolak baris data
 
                 // JAMINAN TIDAK MENIMPA DATA LAMA & SELALU MENAMBAH ROW DATA:
-                if (empty($rawNik)) {
-                    // Jika NIK di Excel kosong, generate NIK 16-digit unik yang belum pernah ada
-                    $baseNik = '32' . date('ym');
-                    do {
-                        $rawNik = $baseNik . str_pad((string)mt_rand(1, 9999999999), 10, '0', STR_PAD_LEFT);
-                    } while (isset($existingNiks[$rawNik]));
+                if (empty($rawNik) || $rawNik === '-') {
+                    // Jika NIK di Excel kosong atau '-', simpan sebagai NULL (tampil '-' di layar)
+                    $rawNik = null;
                 } else {
                     // Jika NIK sudah ada di database, JANGAN menimpa data lama!
-                    // Buat NIK unik varian sehingga record ini tetap masuk sebagai row sasaran baru yang bertambah
                     if (isset($existingNiks[$rawNik])) {
-                        $prefix = strlen($rawNik) >= 10 ? substr($rawNik, 0, 10) : ('32' . date('ym'));
-                        do {
-                            $rawNik = $prefix . str_pad((string)mt_rand(1, 999999), 6, '0', STR_PAD_LEFT);
-                        } while (isset($existingNiks[$rawNik]));
+                        $rawNik = null;
+                    } else {
+                        $existingNiks[$rawNik] = true;
                     }
                 }
-                $existingNiks[$rawNik] = true;
 
                 // Wilayah
                 $kabRaw = $get(['kab_kota', 'kabupaten', 'kota', 'kabupaten_kota'], 'KABUPATEN BANDUNG BARAT');

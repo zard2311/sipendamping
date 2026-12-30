@@ -769,12 +769,18 @@
                                                     <i class="bi bi-check2 me-1"></i>Sudah Di-rollback
                                                 </span>
                                             @elseif($log->action === 'IMPORT_EXCEL_SASARAN' && $hasBatch)
-                                                <form method="POST" action="{{ route('admin.import.rollback', $log->id) }}" class="d-inline" onsubmit="return confirm('PERINGATAN: Yakin ingin membatalkan & menghapus seluruh data sasaran dari impor {{ $uploadedName ?? 'ini' }}?');">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold">
-                                                        <i class="bi bi-arrow-counterclockwise me-1"></i> Rollback
-                                                    </button>
-                                                </form>
+                                                @if(Auth::user()->isSuperAdmin())
+                                                    <form method="POST" action="{{ route('admin.import.rollback', $log->id) }}" class="d-inline" onsubmit="return confirm('PERINGATAN: Yakin ingin membatalkan & menghapus seluruh data sasaran dari impor {{ $uploadedName ?? 'ini' }}?');">
+                                                        @csrf
+                                                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-semibold">
+                                                            <i class="bi bi-arrow-counterclockwise me-1"></i> Rollback
+                                                        </button>
+                                                    </form>
+                                                @else
+                                                    <span class="badge bg-light text-muted border small" title="Hanya Super Admin yang dapat melakukan rollback">
+                                                        <i class="bi bi-lock-fill me-1"></i>Super Admin
+                                                    </span>
+                                                @endif
                                             @else
                                                 <span class="text-muted small">-</span>
                                             @endif

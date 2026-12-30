@@ -101,6 +101,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/telur', [\App\Http\Controllers\EggDistributionController::class, 'index'])->name('eggs.index');
     Route::post('/telur', [\App\Http\Controllers\EggDistributionController::class, 'store'])->name('eggs.store');
     Route::put('/telur/{eggDistribution}', [\App\Http\Controllers\EggDistributionController::class, 'update'])->name('eggs.update');
+    Route::delete('/telur/{eggDistribution}', [\App\Http\Controllers\EggDistributionController::class, 'destroy'])->name('eggs.destroy');
 
     // Modul Log Kunjungan
     Route::get('/kunjungan', [\App\Http\Controllers\VisitController::class, 'index'])->name('visits.index');
@@ -140,6 +141,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/users', [\App\Http\Controllers\Admin\MasterAdminController::class, 'manageUsers'])->name('users.index');
         Route::post('/users', [\App\Http\Controllers\Admin\MasterAdminController::class, 'storeUser'])->name('users.store');
         Route::post('/users/{user}/reset-password', [\App\Http\Controllers\Admin\MasterAdminController::class, 'resetUserPassword'])->name('users.reset-password');
+        Route::delete('/users/{user}', [\App\Http\Controllers\Admin\MasterAdminController::class, 'destroyUser'])->name('users.destroy');
         Route::get('/asn', [\App\Http\Controllers\Admin\MasterAdminController::class, 'manageAsn'])->name('asn.index');
         Route::post('/asn', [\App\Http\Controllers\Admin\MasterAdminController::class, 'storeAsn'])->name('asn.store');
         Route::put('/asn/{user}', [\App\Http\Controllers\Admin\MasterAdminController::class, 'updateAsn'])->name('asn.update');

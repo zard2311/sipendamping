@@ -456,6 +456,11 @@ class MasterAdminController extends Controller
      */
     public function rollbackImport(Request $request, AuditLog $auditLog, ExcelImportService $excelService)
     {
+        $actor = auth()->user();
+        if (!$actor || !$actor->isSuperAdmin()) {
+            abort(403, 'Untuk sementara, hanya Super Administrator yang dapat melakukan rollback database impor Excel.');
+        }
+
         $result = $excelService->rollbackSasaranBatch($auditLog);
 
         if ($result['status']) {
@@ -610,6 +615,67 @@ class MasterAdminController extends Controller
         ]);
 
         return back()->with('status', "Kata sandi akun {$user->name} ({$user->email}) berhasil direset.");
+    }
+
+    /**
+     * Hapus Akun User dari menu Kelola User (Khusus Super Admin)
+     */
+    public function destroyUser(Request $request, User $user)
+    {
+        $actor = auth()->user();
+        if (!$actor || !$actor->isSuperAdmin()) {
+            abort(403, 'Hanya Super Administrator yang dapat menghapus akun user.');
+        }
+
+        if ((int) $user->id === (int) $actor->id) {
+            return redirect()->back()->with('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
+        }
+
+        $deletedName = $user->name;
+        $deletedEmail = $user->email;
+
+        DB::beginTransaction();
+        try {
+            $asnProfile = $user->asnProfile;
+            if ($asnProfile) {
+                $activeAssignments = $asnProfile->activeAssignments()->get();
+                foreach ($activeAssignments as $assign) {
+                    $assign->update([
+                        'status' => 'released',
+                        'end_date' => now()->toDateString(),
+                        'notes' => ($assign->notes ? $assign->notes . "\n" : '') . "Dilepas otomatis karena akun user dihapus oleh {$actor->name} pada " . now()->format('d/m/Y H:i'),
+                    ]);
+                }
+                $asnProfile->delete();
+            }
+
+            $user->update(['is_active' => false]);
+            $user->delete();
+
+            AuditLog::create([
+                'user_id' => $actor->id,
+                'event' => 'super_admin_delete_user',
+                'auditable_type' => get_class($user),
+                'auditable_id' => $user->id,
+                'new_values' => [
+                    'deleted_user_name' => $deletedName,
+                    'deleted_user_email' => $deletedEmail,
+                    'deleted_user_role' => $user->role,
+                ],
+                'url' => $request->fullUrl(),
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'created_at' => now(),
+            ]);
+
+            DB::commit();
+
+            return redirect()->route('admin.users.index')
+                ->with('status', "Akun user {$deletedName} ({$deletedEmail}) berhasil dihapus.");
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return redirect()->back()->with('error', 'Gagal menghapus akun user: ' . $e->getMessage());
+        }
     }
 
     /**
