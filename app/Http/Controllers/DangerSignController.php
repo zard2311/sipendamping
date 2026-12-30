@@ -80,7 +80,15 @@ class DangerSignController extends Controller
             'notes' => 'required|string',
         ]);
 
-        $assignment = Assignment::with('items')->findOrFail($request->assignment_id);
+        $assignment = Assignment::with(['items', 'asnProfile'])->findOrFail($request->assignment_id);
+        $user = Auth::user();
+        $isAdminOrHealth = $user->isSuperAdmin() || $user->isAdminProgram() || $user->isPetugasKesehatan();
+        $isOwner = $user->asnProfile && (int) $assignment->asn_profile_id === (int) $user->asnProfile->id;
+        $isOpdJpt = ($user->isPimpinan() || $user->isJpt()) && $user->asnProfile?->opd_id
+            && (int) $assignment->asnProfile?->opd_id === (int) $user->asnProfile->opd_id;
+        if (!$isAdminOrHealth && !$isOwner && !$isOpdJpt) {
+            abort(403, 'Anda tidak memiliki izin untuk melaporkan tanda bahaya pada sasaran ini.');
+        }
         $catalog = DangerSignCatalog::findOrFail($request->catalog_id);
 
         $childId = $assignment->items->where('target_type', 'child')->first()?->child_id;

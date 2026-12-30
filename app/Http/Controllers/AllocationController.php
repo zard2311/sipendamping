@@ -470,14 +470,14 @@ class AllocationController extends Controller
                     $rules = $asn->getQuotaRules();
                     fputcsv($handle, [
                         $no++,
-                        $asn->nip,
-                        $asn->name,
-                        $asn->rank_group ?? '-',
-                        $asn->jabatan->name ?? '-',
-                        $rules['description'] ?? '-',
-                        $asn->opd->name ?? '-',
-                        $asn->unitKerja->name ?? '-',
-                        $asn->domicile_address ?? '-',
+                        "'" . $asn->nip,
+                        $this->csvSafe($asn->name),
+                        $this->csvSafe($asn->rank_group ?? '-'),
+                        $this->csvSafe($asn->jabatan->name ?? '-'),
+                        $this->csvSafe($rules['description'] ?? '-'),
+                        $this->csvSafe($asn->opd->name ?? '-'),
+                        $this->csvSafe($asn->unitKerja->name ?? '-'),
+                        $this->csvSafe($asn->domicile_address ?? '-'),
                         'Belum Memilih Sasaran'
                     ]);
                 }
@@ -491,6 +491,39 @@ class AllocationController extends Controller
     }
 
 
+
+    private function authorizeAsnManagement(?AsnProfile $targetAsn, string $actionLabel = 'mengelola sasaran ini')
+    {
+        $user = Auth::user();
+        if (!$user || !$targetAsn) {
+            abort(403, "Anda tidak memiliki hak untuk {$actionLabel}.");
+        }
+
+        if ($user->isSuperAdmin() || $user->isAdminProgram()) {
+            return $user;
+        }
+
+        if ($user->asnProfile && (int) $user->asnProfile->id === (int) $targetAsn->id) {
+            return $user;
+        }
+
+        if (($user->isPimpinan() || $user->isJpt()) && $user->asnProfile?->opd_id) {
+            if ((int) $targetAsn->opd_id === (int) $user->asnProfile->opd_id) {
+                return $user;
+            }
+        }
+
+        abort(403, "Anda tidak memiliki hak untuk {$actionLabel}.");
+    }
+
+    private function csvSafe(?string $value): string
+    {
+        $val = (string) ($value ?? '');
+        if ($val !== '' && in_array($val[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $val;
+        }
+        return $val;
+    }
 
     /**
      * Eksekusi Pilih Mandiri Sasaran Tertentu (dengan Aturan Kuota Baru & Kunci Sasaran)
@@ -513,6 +546,7 @@ class AllocationController extends Controller
         ]);
 
         $asn = AsnProfile::with(['jabatan', 'activeAssignments'])->findOrFail($request->asn_profile_id);
+        $this->authorizeAsnManagement($asn, 'memilih sasaran atas nama pegawai ini');
         $family = Family::with(['members.child', 'members.pregnantMother'])->findOrFail($request->family_id);
 
         $rules = $asn->getQuotaRules();
@@ -653,12 +687,7 @@ class AllocationController extends Controller
         ]);
 
         $assignment = Assignment::with(['family', 'asnProfile'])->findOrFail($assignmentId);
-        $user = Auth::user();
-
-        // Pastikan hanya ASN pemilik atau admin yang bisa mengubah
-        if ($user->isAsnPendamping() && $user->asnProfile && $assignment->asn_profile_id !== $user->asnProfile->id) {
-            return back()->with('error', 'Anda tidak memiliki hak untuk mengubah periode pendampingan sasaran ini.');
-        }
+        $user = $this->authorizeAsnManagement($assignment->asnProfile, 'mengubah periode pendampingan sasaran ini');
 
         $start = \Carbon\Carbon::parse($request->start_date)->startOfDay();
         $end = \Carbon\Carbon::parse($request->end_date)->startOfDay();
@@ -679,12 +708,7 @@ class AllocationController extends Controller
     public function extendAssignment(Request $request, $assignmentId)
     {
         $assignment = Assignment::with(['family', 'asnProfile'])->findOrFail($assignmentId);
-        $user = Auth::user();
-
-        // Pastikan hanya ASN pemilik atau admin yang bisa memperpanjang
-        if ($user->isAsnPendamping() && $user->asnProfile && $assignment->asn_profile_id !== $user->asnProfile->id) {
-            return back()->with('error', 'Anda tidak memiliki hak untuk memperpanjang sasaran ini.');
-        }
+        $user = $this->authorizeAsnManagement($assignment->asnProfile, 'memperpanjang sasaran ini');
 
         $currentEnd = $assignment->effective_end_date;
         $newEnd = $currentEnd->copy()->addMonth();
@@ -704,12 +728,7 @@ class AllocationController extends Controller
     public function completeAssignment(Request $request, $assignmentId)
     {
         $assignment = Assignment::with(['family', 'asnProfile', 'items.child', 'items.pregnantMother'])->findOrFail($assignmentId);
-        $user = Auth::user();
-
-        // Pastikan hanya ASN pemilik atau admin yang bisa menyelesaikan
-        if ($user->isAsnPendamping() && $user->asnProfile && $assignment->asn_profile_id !== $user->asnProfile->id) {
-            return back()->with('error', 'Anda tidak memiliki hak untuk menyelesaikan pendampingan sasaran ini.');
-        }
+        $user = $this->authorizeAsnManagement($assignment->asnProfile, 'menyelesaikan pendampingan sasaran ini');
 
         $reason = trim((string) $request->input('completion_reason', 'Pendampingan selesai'));
         $notesInput = trim((string) $request->input('notes', ''));
@@ -764,13 +783,8 @@ class AllocationController extends Controller
      */
     public function releaseAssignment(Request $request, $assignmentId)
     {
-        $assignment = Assignment::with('family')->findOrFail($assignmentId);
-        $user = Auth::user();
-
-        // Pastikan hanya ASN pemilik atau admin yang bisa melepas
-        if ($user->isAsnPendamping() && $user->asnProfile && $assignment->asn_profile_id !== $user->asnProfile->id) {
-            return back()->with('error', 'Anda tidak memiliki hak untuk melepas sasaran ini.');
-        }
+        $assignment = Assignment::with(['family', 'asnProfile'])->findOrFail($assignmentId);
+        $user = $this->authorizeAsnManagement($assignment->asnProfile, 'melepas sasaran ini');
 
         $actionMode = $request->input('action_mode', 'cancel');
         $reason = trim((string) $request->input('reason', ''));
@@ -824,12 +838,7 @@ class AllocationController extends Controller
         ]);
 
         $assignment = Assignment::with(['family', 'items.child', 'items.pregnantMother', 'asnProfile'])->findOrFail($assignmentId);
-        $user = Auth::user();
-
-        // Pastikan hanya ASN pemilik atau admin yang bisa memvalidasi
-        if ($user->isAsnPendamping() && $user->asnProfile && $assignment->asn_profile_id !== $user->asnProfile->id) {
-            return back()->with('error', 'Anda tidak memiliki hak untuk memvalidasi sasaran ini.');
-        }
+        $user = $this->authorizeAsnManagement($assignment->asnProfile, 'memvalidasi sasaran ini');
 
         $status = $request->validation_status;
         $reason = $status === 'invalid' ? $request->validation_reason : null;

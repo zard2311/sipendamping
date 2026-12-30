@@ -244,6 +244,15 @@ class OpdAsnExportController extends Controller
         return $this->downloadExcel($type, $typeTitle, $scopeTitle, $generatedAt, $rows, $filenameBase . '.xlsx');
     }
 
+    private function excelSafe(?string $value): string
+    {
+        $val = (string) ($value ?? '');
+        if ($val !== '' && in_array($val[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $val;
+        }
+        return $val;
+    }
+
     protected function downloadExcel(string $type, string $typeTitle, string $scopeTitle, string $generatedAt, $rows, string $filename)
     {
         $spreadsheet = new Spreadsheet();
@@ -293,11 +302,11 @@ class OpdAsnExportController extends Controller
         $rowNum = $headerRow + 1;
         foreach ($rows as $idx => $r) {
             $sheet->setCellValue("A{$rowNum}", $idx + 1);
-            $sheet->setCellValue("B{$rowNum}", $r->name);
+            $sheet->setCellValueExplicit("B{$rowNum}", $this->excelSafe($r->name), DataType::TYPE_STRING);
             $sheet->setCellValueExplicit("C{$rowNum}", $r->nip, DataType::TYPE_STRING);
-            $sheet->setCellValue("D{$rowNum}", $r->jabatan);
-            $sheet->setCellValue("E{$rowNum}", $r->opd_name);
-            $sheet->setCellValue("F{$rowNum}", $r->unit_kerja);
+            $sheet->setCellValueExplicit("D{$rowNum}", $this->excelSafe($r->jabatan), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("E{$rowNum}", $this->excelSafe($r->opd_name), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("F{$rowNum}", $this->excelSafe($r->unit_kerja), DataType::TYPE_STRING);
             $sheet->setCellValue("G{$rowNum}", $r->quota);
 
             if ($type === 'assigned') {
@@ -307,12 +316,12 @@ class OpdAsnExportController extends Controller
                     $num = $tIdx + 1;
                     $targetLines[] = "{$num}. {$t->name} — {$t->location} (Pusk: {$t->puskesmas})";
                 }
-                $sheet->setCellValue("I{$rowNum}", implode("\n", $targetLines));
+                $sheet->setCellValueExplicit("I{$rowNum}", $this->excelSafe(implode("\n", $targetLines)), DataType::TYPE_STRING);
                 $sheet->setCellValue("J{$rowNum}", $r->total_eggs);
                 $sheet->setCellValue("K{$rowNum}", $r->total_visits);
             } else {
-                $sheet->setCellValue("H{$rowNum}", $r->domicile);
-                $sheet->setCellValue("I{$rowNum}", $r->contact);
+                $sheet->setCellValueExplicit("H{$rowNum}", $this->excelSafe($r->domicile), DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit("I{$rowNum}", $this->excelSafe($r->contact), DataType::TYPE_STRING);
             }
 
             $sheet->getStyle("A{$rowNum}:{$lastCol}{$rowNum}")->applyFromArray([

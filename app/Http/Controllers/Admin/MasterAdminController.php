@@ -22,6 +22,8 @@ use App\Services\ExcelImportService;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
 class MasterAdminController extends Controller
@@ -98,13 +100,15 @@ class MasterAdminController extends Controller
 
         DB::beginTransaction();
         try {
+            $tempPassword = Str::password(14, letters: true, numbers: true, symbols: true);
             $user = User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'phone_number' => $validated['phone_number'] ?? '08123456789',
-                'password' => Hash::make('asnpendamping'),
+                'password' => Hash::make($tempPassword),
                 'role' => 'asn_pendamping',
                 'is_active' => true,
+                'must_change_password' => true,
             ]);
 
             $jabatan = Jabatan::findOrFail($validated['jabatan_id']);
@@ -142,10 +146,11 @@ class MasterAdminController extends Controller
             ]);
 
             DB::commit();
-            return redirect()->back()->with('status', 'Data ASN berhasil ditambahkan dengan password default: password');
+            return redirect()->back()->with('status', "Data ASN berhasil ditambahkan. Kata sandi sementara (wajib diganti saat login pertama): {$tempPassword}");
         } catch (\Exception $e) {
             DB::rollBack();
-            return redirect()->back()->with('error', 'Gagal menambahkan ASN: ' . $e->getMessage());
+            Log::error('Gagal menambahkan ASN', ['error' => $e->getMessage()]);
+            return redirect()->back()->with('error', 'Gagal menambahkan ASN. Silakan periksa kembali data input atau hubungi Administrator.');
         }
     }
 
@@ -240,7 +245,8 @@ class MasterAdminController extends Controller
             return redirect()->back()->with('status', "Data pegawai ASN {$validated['name']} berhasil diperbarui.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return redirect()->back()->with('error', 'Gagal memperbarui data ASN: ' . $e->getMessage());
+            Log::error('Gagal memperbarui data ASN', ['error' => $e->getMessage(), 'user_id' => $user->id]);
+            return redirect()->back()->with('error', 'Gagal memperbarui data ASN. Silakan coba lagi atau hubungi Administrator.');
         }
     }
 
@@ -674,7 +680,8 @@ class MasterAdminController extends Controller
                 ->with('status', "Akun user {$deletedName} ({$deletedEmail}) berhasil dihapus.");
         } catch (\Throwable $e) {
             DB::rollBack();
-            return redirect()->back()->with('error', 'Gagal menghapus akun user: ' . $e->getMessage());
+            Log::error('Gagal menghapus akun user', ['error' => $e->getMessage(), 'user_id' => $user->id]);
+            return redirect()->back()->with('error', 'Gagal menghapus akun user. Silakan coba lagi atau hubungi Administrator.');
         }
     }
 
@@ -737,7 +744,8 @@ class MasterAdminController extends Controller
             return back()->with('status', "Akun ASN {$user->name} berhasil dihapus ({$validated['deletion_reason']}). {$releasedCount} sasaran aktif dilepas kembali ke pool.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal menghapus akun ASN: ' . $e->getMessage());
+            Log::error('Gagal menghapus akun ASN', ['error' => $e->getMessage(), 'user_id' => $user->id]);
+            return back()->with('error', 'Gagal menghapus akun ASN. Silakan coba lagi atau hubungi Administrator.');
         }
     }
 }

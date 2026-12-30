@@ -178,6 +178,15 @@ class OpdMonitoringController extends Controller
         ]);
     }
 
+    private function csvSafe(?string $value): string
+    {
+        $val = (string) ($value ?? '');
+        if ($val !== '' && in_array($val[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $val;
+        }
+        return $val;
+    }
+
     public function exportCsv(Request $request)
     {
         $this->authorizeAccess();
@@ -209,8 +218,8 @@ class OpdMonitoringController extends Controller
             foreach ($data['filtered'] as $idx => $r) {
                 fputcsv($out, [
                     $idx + 1,
-                    $r['code'],
-                    $r['name'],
+                    $this->csvSafe($r['code']),
+                    $this->csvSafe($r['name']),
                     $r['total_asn'],
                     $r['active_asn'],
                     $r['participation_pct'],

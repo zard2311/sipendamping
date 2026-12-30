@@ -14,6 +14,7 @@ use App\Models\Village;
 use App\Models\AuditLog;
 use App\Models\PasswordHistory;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ProfileController extends Controller
 {
@@ -94,7 +95,8 @@ class ProfileController extends Controller
                 ->with('status', 'Profil domisili Anda berhasil diperbarui! Sistem kini menampilkan rekomendasi sasaran terdekat di sekitar tempat tinggal Anda.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal memperbarui domisili: ' . $e->getMessage());
+            Log::error('Gagal memperbarui domisili profil', ['error' => $e->getMessage(), 'user_id' => $user->id]);
+            return back()->with('error', 'Gagal memperbarui domisili. Silakan coba lagi atau hubungi Administrator.');
         }
     }
 
@@ -141,6 +143,13 @@ class ProfileController extends Controller
             'password_changed_at' => now(),
         ]);
         PasswordHistory::record($user, $hashed);
+
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $user->id)
+                ->where('id', '!=', $request->session()->getId())
+                ->delete();
+        }
 
         AuditLog::create([
             'user_id' => $user->id,

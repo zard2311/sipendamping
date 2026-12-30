@@ -124,6 +124,12 @@ class PasswordResetController extends Controller
         PasswordHistory::record($user, $hashed);
         DB::table('password_reset_tokens')->where('email', $email)->delete();
 
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $user->id)
+                ->delete();
+        }
+
         AuditLog::create([
             'user_id' => $user->id,
             'event' => 'password_reset_completed',
