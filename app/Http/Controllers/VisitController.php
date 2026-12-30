@@ -65,13 +65,24 @@ class VisitController extends Controller
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
+        $user = Auth::user();
+        $assignment = Assignment::with('asnProfile')->findOrFail($request->assignment_id);
+        $isAdmin = $user->isSuperAdmin() || $user->isAdminProgram();
+        $isOwner = $user->asnProfile && (int) $assignment->asn_profile_id === (int) $user->asnProfile->id;
+        $isOpdJpt = ($user->isPimpinan() || $user->isJpt()) && $user->asnProfile?->opd_id
+            && (int) $assignment->asnProfile?->opd_id === (int) $user->asnProfile->opd_id;
+
+        if (!$isAdmin && !$isOwner && !$isOpdJpt) {
+            abort(403, 'Anda tidak memiliki izin untuk mencatat kunjungan pada sasaran ini.');
+        }
+
         $photoPath = null;
         if ($request->hasFile('photo')) {
             $photoPath = $request->file('photo')->store('visits', 'public');
         }
 
         $visit = Visit::create([
-            'assignment_id' => $request->assignment_id,
+            'assignment_id' => $assignment->id,
             'visit_date' => $request->visit_date,
             'visit_type' => $request->visit_type,
             'general_condition' => $request->general_condition,

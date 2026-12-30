@@ -25,6 +25,7 @@ use App\Services\AuditLogService;
 use App\Services\ExcelImportService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class TargetAndInterventionController extends Controller
 {
@@ -460,7 +461,8 @@ class TargetAndInterventionController extends Controller
                 ->with('status', "Sasaran {$validated['name']} berhasil ditambahkan secara manual.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->withInput()->with('error', 'Gagal menambah sasaran: ' . $e->getMessage());
+            Log::error('Gagal menambah sasaran manual', ['error' => $e->getMessage(), 'user_id' => $user->id]);
+            return back()->withInput()->with('error', 'Gagal menambah sasaran. Silakan periksa kembali data input atau hubungi Administrator.');
         }
     }
 
@@ -469,6 +471,8 @@ class TargetAndInterventionController extends Controller
      */
     public function uploadExcelSasaran(Request $request, ExcelImportService $excelService)
     {
+        $this->authorizeAdminAction();
+
         $request->validate([
             'excel_file' => 'required|file|mimes:xlsx,xls,csv,txt|max:25600',
             'target_type' => 'required|in:gizi_kurang,bumil_kek',
@@ -497,6 +501,45 @@ class TargetAndInterventionController extends Controller
         }
 
         return $user;
+    }
+
+    private function authorizeAssignmentAccess(?Assignment $assignment, bool $allowWrite = false)
+    {
+        $user = Auth::user();
+        if (!$user || !$assignment) {
+            abort(403, 'Anda tidak memiliki izin untuk mengakses data penugasan ini.');
+        }
+
+        if ($user->isSuperAdmin() || $user->isAdminProgram()) {
+            return $user;
+        }
+
+        if ($user->asnProfile && (int) $assignment->asn_profile_id === (int) $user->asnProfile->id) {
+            return $user;
+        }
+
+        $assignment->loadMissing('asnProfile', 'family');
+
+        if (($user->isPimpinan() || $user->isJpt()) && $user->asnProfile?->opd_id) {
+            if ((int) $assignment->asnProfile?->opd_id === (int) $user->asnProfile->opd_id) {
+                return $user;
+            }
+        }
+
+        if (!$allowWrite && ($user->isSekda() || $user->isPetugasKesehatan())) {
+            return $user;
+        }
+
+        if ($user->isPuskesmas() && $assignment->family) {
+            $inScope = Family::where('id', $assignment->family_id)
+                ->where(fn($q) => $user->scopePuskesmasFamilyQuery($q))
+                ->exists();
+            if ($inScope) {
+                return $user;
+            }
+        }
+
+        abort(403, 'Anda tidak memiliki izin untuk mengakses data penugasan ini.');
     }
 
     /**
@@ -741,7 +784,8 @@ class TargetAndInterventionController extends Controller
                 ->with('status', "Data sasaran balita {$validated['name']} berhasil diperbarui.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal memperbarui data sasaran balita: ' . $e->getMessage());
+            Log::error('Gagal memperbarui data sasaran balita', ['error' => $e->getMessage(), 'child_id' => $child->id]);
+            return back()->with('error', 'Gagal memperbarui data sasaran balita. Silakan coba lagi atau hubungi Administrator.');
         }
     }
 
@@ -868,7 +912,8 @@ class TargetAndInterventionController extends Controller
                 ->with('status', "Data sasaran ibu hamil {$validated['name']} berhasil diperbarui.");
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error', 'Gagal memperbarui data sasaran ibu hamil: ' . $e->getMessage());
+            Log::error('Gagal memperbarui data sasaran ibu hamil', ['error' => $e->getMessage(), 'bumil_id' => $bumil->id]);
+            return back()->with('error', 'Gagal memperbarui data sasaran ibu hamil. Silakan coba lagi atau hubungi Administrator.');
         }
     }
 
@@ -1064,7 +1109,7 @@ class TargetAndInterventionController extends Controller
      */
     public function bulkExcludeOverAgeChildren(Request $request)
     {
-        $user = Auth::user();
+        $user = $this->authorizeAdminAction();
         $cutoff5Years = now()->subMonths(60)->toDateString();
 
         $query = Child::where('status', 'active')
@@ -1191,6 +1236,7 @@ class TargetAndInterventionController extends Controller
         ]);
 
         $assignment = Assignment::findOrFail($request->assignment_id);
+        $this->authorizeAssignmentAccess($assignment, true);
 
         $screeningData = [
             'is_bumil' => $request->boolean('is_bumil'),
@@ -1324,6 +1370,7 @@ class TargetAndInterventionController extends Controller
         ]);
 
         $assignment = Assignment::with(['asnProfile', 'items'])->findOrFail($request->assignment_id);
+        $this->authorizeAssignmentAccess($assignment, true);
 
         $targetItem = $assignment->items->first();
         $targetType = $targetItem?->target_type ?? 'child';
@@ -1392,7 +1439,8 @@ class TargetAndInterventionController extends Controller
      */
     public function showChecklistAssessment($id)
     {
-        $checklist = ChecklistAssessment::with(['assignment.family.village', 'asnProfile.opd'])->findOrFail($id);
+        $checklist = ChecklistAssessment::with(['assignment.family.village', 'assignment.asnProfile', 'asnProfile.opd'])->findOrFail($id);
+        $this->authorizeAssignmentAccess($checklist->assignment, false);
         return response()->json($checklist);
     }
 }

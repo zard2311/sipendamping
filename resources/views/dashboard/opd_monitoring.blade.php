@@ -220,10 +220,10 @@ document.addEventListener('DOMContentLoaded', function () {
     new Chart(document.getElementById('topOpdChart'), {
         type: 'bar',
         data: {
-            labels: {!! json_encode($top10Opd->pluck('name')->map(fn($n) => \Illuminate\Support\Str::limit($n, 22))->values()) !!},
+            labels: @json($top10Opd->pluck('name')->map(fn($n) => \Illuminate\Support\Str::limit($n, 22))->values()),
             datasets: [{
                 label: 'Partisipasi (%)',
-                data: {!! json_encode($top10Opd->pluck('participation_pct')->values()) !!},
+                data: @json($top10Opd->pluck('participation_pct')->values()),
                 backgroundColor: '#198754',
                 borderRadius: 6
             }]

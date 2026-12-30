@@ -282,10 +282,10 @@ document.addEventListener('DOMContentLoaded', function () {
     new Chart(document.getElementById('topJptChart'), {
         type: 'bar',
         data: {
-            labels: {!! json_encode($top10Jpt->pluck('name')->map(fn($n) => \Illuminate\Support\Str::limit($n, 22))->values()) !!},
+            labels: @json($top10Jpt->pluck('name')->map(fn($n) => \Illuminate\Support\Str::limit($n, 22))->values()),
             datasets: [{
                 label: 'Progres (%)',
-                data: {!! json_encode($top10Jpt->pluck('progress_pct')->values()) !!},
+                data: @json($top10Jpt->pluck('progress_pct')->values()),
                 backgroundColor: '#0d6efd',
                 borderRadius: 6
             }]

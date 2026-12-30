@@ -177,7 +177,19 @@ class AsnActionController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $child = Child::with('member')->findOrFail($request->child_id);
+        $child = Child::with(['member.family.assignments.asnProfile'])->findOrFail($request->child_id);
+        $user = Auth::user();
+        $isAdminOrHealth = $user->isSuperAdmin() || $user->isAdminProgram() || $user->isPetugasKesehatan();
+        $isOwner = $user->asnProfile && $child->member?->family?->assignments
+            ?->where('status', 'active')
+            ->contains(fn($a) => (int) $a->asn_profile_id === (int) $user->asnProfile->id);
+        $isOpdJpt = ($user->isPimpinan() || $user->isJpt()) && $user->asnProfile?->opd_id
+            && $child->member?->family?->assignments
+                ?->where('status', 'active')
+                ->contains(fn($a) => (int) $a->asnProfile?->opd_id === (int) $user->asnProfile->opd_id);
+        if (!$isAdminOrHealth && !$isOwner && !$isOpdJpt) {
+            abort(403, 'Anda tidak memiliki izin untuk mencatat pengukuran KMS balita ini.');
+        }
         $birthDate = Carbon::parse($child->member->birth_date);
         $ageInMonths = (int) $birthDate->diffInMonths(Carbon::parse($request->measurement_date));
 
@@ -232,7 +244,15 @@ class AsnActionController extends Controller
             'notes' => 'required|string',
         ]);
 
-        $assignment = Assignment::with('items')->findOrFail($request->assignment_id);
+        $assignment = Assignment::with(['items', 'asnProfile'])->findOrFail($request->assignment_id);
+        $user = Auth::user();
+        $isAdminOrHealth = $user->isSuperAdmin() || $user->isAdminProgram() || $user->isPetugasKesehatan();
+        $isOwner = $user->asnProfile && (int) $assignment->asn_profile_id === (int) $user->asnProfile->id;
+        $isOpdJpt = ($user->isPimpinan() || $user->isJpt()) && $user->asnProfile?->opd_id
+            && (int) $assignment->asnProfile?->opd_id === (int) $user->asnProfile->opd_id;
+        if (!$isAdminOrHealth && !$isOwner && !$isOpdJpt) {
+            abort(403, 'Anda tidak memiliki izin untuk melaporkan tanda bahaya pada sasaran ini.');
+        }
         $catalog = DangerSignCatalog::findOrFail($request->catalog_id);
 
         $childId = $assignment->items->where('target_type', 'child')->first()?->child_id;

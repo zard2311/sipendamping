@@ -273,6 +273,15 @@ class JptMonitoringController extends Controller
         ]);
     }
 
+    private function csvSafe(?string $value): string
+    {
+        $val = (string) ($value ?? '');
+        if ($val !== '' && in_array($val[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $val;
+        }
+        return $val;
+    }
+
     public function exportCsv(Request $request)
     {
         $this->authorizeSekdaOrSuperAdmin();
@@ -304,11 +313,11 @@ class JptMonitoringController extends Controller
 
             foreach ($data['filtered'] as $r) {
                 fputcsv($out, [
-                    $r['name'],
+                    $this->csvSafe($r['name']),
                     "'" . $r['nip'],
-                    $r['jpt_category_label'],
-                    $r['opd_name'],
-                    $r['unit_kerja_name'] ?: '-',
+                    $this->csvSafe($r['jpt_category_label']),
+                    $this->csvSafe($r['opd_name']),
+                    $this->csvSafe($r['unit_kerja_name'] ?: '-'),
                     $r['quota'],
                     $r['active_families'],
                     $r['progress_pct'],

@@ -958,13 +958,15 @@ class ExcelImportService
                 })->first();
 
                 if (!$user) {
+                    $tempPassword = \Illuminate\Support\Str::password(14, letters: true, numbers: true, symbols: true);
                     $user = User::create([
                         'name' => $nama,
                         'email' => $email,
                         'phone_number' => $phone,
-                        'password' => Hash::make('asnpendamping'),
+                        'password' => Hash::make($tempPassword),
                         'role' => 'asn_pendamping',
                         'is_active' => true,
+                        'must_change_password' => true,
                     ]);
 
                     AsnProfile::create([
