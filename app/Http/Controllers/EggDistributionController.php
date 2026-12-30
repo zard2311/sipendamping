@@ -23,18 +23,18 @@ class EggDistributionController extends Controller
         $query = EggDistribution::with(['assignment.family.village', 'assignment.asnProfile', 'child.member', 'pregnantMother.member'])
             ->latest('distribution_date');
 
-        if ($user->isPimpinan() || $user->isJpt()) {
+        if (($user->isPimpinan() || $user->isJpt() || $user->isAsnPendamping()) && $user->asnProfile) {
+            $asnId = $user->asnProfile->id;
+            $query->whereHas('assignment', function ($q) use ($asnId) {
+                $q->where('asn_profile_id', $asnId);
+            });
+        } elseif ($user->isPimpinan() || $user->isJpt()) {
             $userOpdId = $user->asnProfile?->opd_id;
             if ($userOpdId) {
                 $query->whereHas('assignment.asnProfile', function ($ap) use ($userOpdId) {
                     $ap->where('opd_id', $userOpdId);
                 });
             }
-        } elseif ($user->isAsnPendamping() && $user->asnProfile) {
-            $asn = $user->asnProfile;
-            $query->whereHas('assignment', function ($q) use ($asn) {
-                $q->where('asn_profile_id', $asn->id);
-            });
         }
 
         if ($request->filled('month')) {
@@ -51,21 +51,24 @@ class EggDistributionController extends Controller
 
         $distributions = $query->paginate(20);
 
-        // Kalkulasi Statistik
+        // Kalkulasi Statistik (Untuk ASN, JPT & Pimpinan: sinkron dengan sasaran aktif milik sendiri)
         $activeAssignments = collect();
-        if ($user->isPimpinan() || $user->isJpt()) {
-            $userOpdId = $user->asnProfile?->opd_id;
-            $activeAssignments = Assignment::where('status', 'active')
-                ->whereHas('asnProfile', fn($ap) => $ap->where('opd_id', $userOpdId))
-                ->with(['items.child.member', 'items.pregnantMother.member', 'family.village', 'eggDistributions'])
-                ->get();
-        } elseif ($user->isAsnPendamping() && $user->asnProfile) {
+        if (($user->isPimpinan() || $user->isJpt() || $user->isAsnPendamping()) && $user->asnProfile) {
             $activeAssignments = Assignment::where('asn_profile_id', $user->asnProfile->id)
                 ->where('status', 'active')
+                ->whereHas('items')
+                ->with(['items.child.member', 'items.pregnantMother.member', 'family.village', 'eggDistributions'])
+                ->get();
+        } elseif ($user->isPimpinan() || $user->isJpt()) {
+            $userOpdId = $user->asnProfile?->opd_id;
+            $activeAssignments = Assignment::where('status', 'active')
+                ->whereHas('items')
+                ->whereHas('asnProfile', fn($ap) => $ap->where('opd_id', $userOpdId))
                 ->with(['items.child.member', 'items.pregnantMother.member', 'family.village', 'eggDistributions'])
                 ->get();
         } else {
             $activeAssignments = Assignment::where('status', 'active')
+                ->whereHas('items')
                 ->with(['items.child.member', 'items.pregnantMother.member', 'family.village', 'eggDistributions'])
                 ->get();
         }
