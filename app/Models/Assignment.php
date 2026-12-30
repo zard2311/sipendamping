@@ -161,7 +161,9 @@ class Assignment extends Model
         } else {
             // Hari berjalan dihitung sejak hari pertama (inklusif)
             $evalDate = $today->gt($end) ? $end : $today;
-            $daysElapsed = (int) $start->diffInDays($evalDate) + 1;
+            $daysElapsed = $evalDate->lt($start)
+                ? 0
+                : max(0, (int) $start->diffInDays($evalDate, false) + 1);
         }
 
         $targetCount = max(1, $this->items->count());

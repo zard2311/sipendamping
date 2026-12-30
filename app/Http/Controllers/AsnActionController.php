@@ -34,13 +34,21 @@ class AsnActionController extends Controller
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
+        $user = Auth::user();
+        $assignment = Assignment::findOrFail($request->assignment_id);
+        $isAdmin = $user->isSuperAdmin() || $user->isAdminProgram();
+        $isOwner = $user->asnProfile && (int) $assignment->asn_profile_id === (int) $user->asnProfile->id;
+        if (!$isAdmin && !$isOwner) {
+            abort(403, 'Anda tidak memiliki izin untuk mencatat kunjungan pada sasaran ini.');
+        }
+
         $photoPath = null;
         if ($request->hasFile('photo')) {
             $photoPath = $request->file('photo')->store('visits', 'public');
         }
 
         $visit = Visit::create([
-            'assignment_id' => $request->assignment_id,
+            'assignment_id' => $assignment->id,
             'visit_date' => $request->visit_date,
             'visit_type' => $request->visit_type,
             'general_condition' => $request->general_condition,
@@ -59,32 +67,76 @@ class AsnActionController extends Controller
      */
     public function storeEggDistribution(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'assignment_id' => 'required|exists:assignments,id',
             'child_id' => 'nullable|exists:children,id',
             'pregnant_mother_id' => 'nullable|exists:pregnant_mothers,id',
             'distribution_date' => 'required|date',
-            'quantity_given' => 'required|integer|min:1',
+            'quantity_given' => 'required|integer|min:1|max:500',
             'delivery_method' => 'nullable|in:diantar_langsung,melalui_kader,kemitraan_umkm',
             'is_consumed_reported' => 'nullable|boolean',
-            'proof_photo' => 'nullable|image|max:3072',
-            'notes' => 'nullable|string',
+            'proof_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'notes' => 'nullable|string|max:1000',
+        ], [
+            'assignment_id.required' => 'Sasaran penerima telur wajib dipilih.',
+            'assignment_id.exists' => 'Data penugasan sasaran tidak ditemukan.',
+            'distribution_date.required' => 'Tanggal distribusi wajib diisi.',
+            'distribution_date.date' => 'Format tanggal distribusi tidak valid.',
+            'quantity_given.required' => 'Jumlah butir telur wajib diisi.',
+            'quantity_given.integer' => 'Jumlah butir telur harus berupa angka bulat.',
+            'quantity_given.min' => 'Jumlah butir telur minimal 1 butir.',
+            'quantity_given.max' => 'Jumlah butir telur maksimal 500 butir per pencatatan.',
+            'delivery_method.in' => 'Metode pengiriman telur tidak valid.',
+            'proof_photo.image' => 'Bukti foto harus berupa file gambar.',
+            'proof_photo.mimes' => 'Format bukti foto harus JPG, JPEG, PNG, atau WebP.',
+            'proof_photo.max' => 'Ukuran bukti foto maksimal 5 MB.',
+            'notes.max' => 'Catatan maksimal 1000 karakter.',
         ]);
 
-        $childId = $request->child_id;
-        $pregnantMotherId = $request->pregnant_mother_id;
+        $user = Auth::user();
+        $assignment = Assignment::with('items')->findOrFail($validated['assignment_id']);
+
+        $isAdmin = $user->isSuperAdmin() || $user->isAdminProgram();
+        $isOwner = $user->asnProfile && (int) $assignment->asn_profile_id === (int) $user->asnProfile->id;
+
+        if (!$isAdmin && !$isOwner) {
+            abort(403, 'Anda tidak memiliki izin untuk mencatat distribusi telur pada sasaran ini.');
+        }
+
+        $childId = $validated['child_id'] ?? null;
+        $pregnantMotherId = $validated['pregnant_mother_id'] ?? null;
+
+        // Pastikan assignment_id sinkron dengan target (jika assignment_id non-aktif atau berbeda dari child/bumil)
+        if ($childId || $pregnantMotherId) {
+            $matchesChild = $childId && $assignment->items->contains('child_id', (int) $childId);
+            $matchesBumil = $pregnantMotherId && $assignment->items->contains('pregnant_mother_id', (int) $pregnantMotherId);
+            if ($assignment->status !== 'active' || (!$matchesChild && !$matchesBumil)) {
+                $candidate = Assignment::where('asn_profile_id', $assignment->asn_profile_id)
+                    ->where('status', 'active')
+                    ->whereHas('items', function ($q) use ($childId, $pregnantMotherId) {
+                        if ($childId) {
+                            $q->where('child_id', (int) $childId);
+                        } else {
+                            $q->where('pregnant_mother_id', (int) $pregnantMotherId);
+                        }
+                    })
+                    ->latest('id')
+                    ->with('items')
+                    ->first();
+                if ($candidate) {
+                    $assignment = $candidate;
+                }
+            }
+        }
 
         // Auto-resolve target jika belum terisi dari dropdown
         if (!$childId && !$pregnantMotherId) {
-            $assignment = Assignment::with('items')->find($request->assignment_id);
-            if ($assignment) {
-                $childItem = $assignment->items->firstWhere('target_type', 'child');
-                $bumilItem = $assignment->items->firstWhere('target_type', 'pregnant_mother');
-                if ($childItem) {
-                    $childId = $childItem->child_id;
-                } elseif ($bumilItem) {
-                    $pregnantMotherId = $bumilItem->pregnant_mother_id;
-                }
+            $childItem = $assignment->items->firstWhere('target_type', 'child');
+            $bumilItem = $assignment->items->firstWhere('target_type', 'pregnant_mother');
+            if ($childItem) {
+                $childId = $childItem->child_id;
+            } elseif ($bumilItem) {
+                $pregnantMotherId = $bumilItem->pregnant_mother_id;
             }
         }
 
@@ -94,20 +146,20 @@ class AsnActionController extends Controller
         }
 
         $egg = EggDistribution::create([
-            'assignment_id' => $request->assignment_id,
+            'assignment_id' => $assignment->id,
             'child_id' => $childId,
             'pregnant_mother_id' => $pregnantMotherId,
-            'distribution_date' => $request->distribution_date,
-            'quantity_given' => $request->quantity_given,
-            'delivery_method' => $request->input('delivery_method', 'diantar_langsung'),
+            'distribution_date' => $validated['distribution_date'],
+            'quantity_given' => $validated['quantity_given'],
+            'delivery_method' => $request->input('delivery_method') ?: 'diantar_langsung',
             'is_consumed_reported' => $request->has('is_consumed_reported') ? $request->boolean('is_consumed_reported') : true,
             'proof_photo_path' => $photoPath,
-            'notes' => $request->notes,
+            'notes' => $validated['notes'] ?? null,
         ]);
 
         AuditLogService::log('created', $egg, null, $egg->toArray());
 
-        return back()->with('status', 'Catatan penyerahan ' . $request->quantity_given . ' butir telur berhasil disimpan.');
+        return back()->with('status', 'Catatan penyerahan ' . $validated['quantity_given'] . ' butir telur berhasil disimpan.');
     }
 
     /**

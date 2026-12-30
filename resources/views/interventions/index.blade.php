@@ -183,11 +183,13 @@
         <div class="modal fade" id="modalTambahTelur{{ $assign->id }}" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content border-0 shadow">
-                    <form action="{{ route('eggs.store') }}" method="POST">
+                    <form action="{{ route('eggs.store', [], false) }}" method="POST" enctype="multipart/form-data">
                         @csrf
                         <input type="hidden" name="assignment_id" value="{{ $assign->id }}">
                         @if($child)
                             <input type="hidden" name="child_id" value="{{ $child->id }}">
+                        @elseif($bumil)
+                            <input type="hidden" name="pregnant_mother_id" value="{{ $bumil->id }}">
                         @endif
                         <div class="modal-header bg-warning text-dark">
                             <h6 class="modal-title fw-bold">
@@ -202,12 +204,21 @@
                             </div>
                             <div class="mb-3">
                                 <label class="form-label small fw-bold">Jumlah Butir Telur Diberikan:</label>
-                                <input type="number" name="quantity_given" class="form-control" value="2" min="1" max="60" required>
+                                <input type="number" name="quantity_given" class="form-control" value="2" min="1" max="500" required>
                                 <small class="text-muted">Standar program: 2 butir telur / hari (atau 14 butir / paket mingguan).</small>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label small fw-bold">Penerima Manfaat:</label>
-                                <input type="text" name="received_by" class="form-control" placeholder="Nama orang tua / wali / ibu hamil" value="{{ $targetName }}" required>
+                                <label class="form-label small fw-bold">Metode Pengiriman Telur:</label>
+                                <select name="delivery_method" class="form-select" required>
+                                    <option value="diantar_langsung">Diantar langsung ke sasaran</option>
+                                    <option value="melalui_kader">Melalui kader posyandu</option>
+                                    <option value="kemitraan_umkm">Melalui kemitraan dengan UMKM lokal (warung setempat)</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Bukti Foto Pengiriman (Opsional):</label>
+                                <input type="file" name="proof_photo" class="form-control" accept="image/jpeg,image/png,image/webp">
+                                <small class="text-muted">Format JPG/PNG/WebP, maks 5MB.</small>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label small fw-bold">Catatan / Dokumentasi Telur:</label>
@@ -256,7 +267,7 @@
                                                 <td>{{ $egg->delivery_method ? ucwords(str_replace('_', ' ', $egg->delivery_method)) : '-' }}</td>
                                                 <td class="text-muted">{{ $egg->notes ?: '-' }}</td>
                                                 <td class="text-center">
-                                                    <form action="{{ route('eggs.destroy', $egg->id) }}" method="POST"
+                                                    <form action="{{ route('eggs.destroy', $egg->id, false) }}" method="POST"
                                                         onsubmit="return confirm('Yakin ingin menghapus catatan {{ $egg->quantity_given }} butir telur tanggal {{ $egg->distribution_date ? \Carbon\Carbon::parse($egg->distribution_date)->format('d M Y') : '-' }}?');">
                                                         @csrf
                                                         @method('DELETE')

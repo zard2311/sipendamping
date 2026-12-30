@@ -301,7 +301,7 @@
 <div class="modal fade" id="modalKunjungan" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content border-0 shadow">
-            <form action="{{ route('asn.actions.visit') }}" method="POST" enctype="multipart/form-data">
+            <form action="{{ route('asn.actions.visit', [], false) }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="modal-header bg-success text-white">
                     <h5 class="modal-title fw-bold"><i class="bi bi-geo-alt-fill me-2"></i> Input Kunjungan Pendampingan</h5>
@@ -381,7 +381,7 @@ function previewFotoKunjunganModal(input) {
 <div class="modal fade" id="modalTelur" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content border-0 shadow">
-            <form action="{{ route('asn.actions.egg') }}" method="POST" enctype="multipart/form-data">
+            <form action="{{ route('asn.actions.egg', [], false) }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="modal-header bg-primary text-white">
                     <h5 class="modal-title fw-bold"><i class="bi bi-egg-fried me-2"></i> Catat Pembagian Telur Harian</h5>
@@ -449,8 +449,8 @@ function previewFotoKunjunganModal(input) {
                     </div>
                     <div class="mb-2">
                         <label class="form-label small fw-bold"><i class="bi bi-camera me-1 text-primary"></i> Bukti Upload Foto Pengiriman Telur</label>
-                        <input type="file" name="proof_photo" class="form-control" accept="image/*">
-                        <small class="text-muted" style="font-size: 0.725rem;">Foto serah terima telur ke sasaran atau kader (JPG/PNG, maks 3MB)</small>
+                        <input type="file" name="proof_photo" class="form-control" accept="image/jpeg,image/png,image/webp">
+                        <small class="text-muted" style="font-size: 0.725rem;">Foto serah terima telur ke sasaran atau kader (JPG/PNG/WebP, maks 5MB)</small>
                     </div>
                     <div class="mb-2">
                         <label class="form-label small fw-bold">Catatan Tambahan</label>
@@ -691,5 +691,34 @@ document.addEventListener('DOMContentLoaded', function() {
             document.body.appendChild(modalEl);
         }
     });
+
+    // Sinkronisasi tambahan via event show.bs.modal agar klik tombol dari banner/tabel selalu akurat
+    const modalTelurEl = document.getElementById('modalTelur');
+    if (modalTelurEl) {
+        modalTelurEl.addEventListener('show.bs.modal', function(event) {
+            const btn = event.relatedTarget;
+            if (!btn || !btn.classList.contains('btn-row-telur')) return;
+            syncEggTarget(
+                btn.getAttribute('data-target-type'),
+                btn.getAttribute('data-target-id'),
+                btn.getAttribute('data-assignment-id'),
+                btn.getAttribute('data-target-name'),
+                btn.getAttribute('data-select-val')
+            );
+        });
+    }
+
+    const modalKunjunganEl = document.getElementById('modalKunjungan');
+    if (modalKunjunganEl) {
+        modalKunjunganEl.addEventListener('show.bs.modal', function(event) {
+            const btn = event.relatedTarget;
+            if (!btn) return;
+            const assignId = btn.getAttribute('data-assignment-id');
+            const select = document.getElementById('selectKunjunganAssign');
+            if (select && assignId) {
+                select.value = assignId;
+            }
+        });
+    }
 });
 </script>

@@ -197,7 +197,7 @@
                      aria-valuemin="0" 
                      aria-valuemax="100"></div>
             </div>
-            <small class="text-muted mt-2 d-block">*Formula perhitungan otomatis: {{ $totalChildren }} anak × 2 butir × {{ \Carbon\Carbon::now()->daysInMonth }} hari.</small>
+            <small class="text-muted mt-2 d-block">*Formula perhitungan otomatis: {{ $totalChildren + $totalPregnantMothers }} sasaran ({{ $totalChildren }} balita, {{ $totalPregnantMothers }} bumil) × 2 butir × {{ \Carbon\Carbon::now()->daysInMonth }} hari.</small>
         </div>
     </div>
 </div>
