@@ -1761,13 +1761,27 @@ document.addEventListener('DOMContentLoaded', function () {
                                 const btn = document.createElement('button');
                                 btn.type = 'button';
                                 btn.className = 'list-group-item list-group-item-action py-2 text-start';
-                                btn.innerHTML = `
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <strong class="small text-dark">${item.name}</strong>
-                                        <span class="badge bg-success bg-opacity-10 text-success" style="font-size: 0.7rem;">Kuota: ${item.active_count}/${item.quota_total}</span>
-                                    </div>
-                                    <div class="text-muted" style="font-size: 0.75rem;">NIP: ${item.nip} &bull; ${item.opd}</div>
-                                `;
+
+                                const topRow = document.createElement('div');
+                                topRow.className = 'd-flex justify-content-between align-items-center';
+
+                                const nameEl = document.createElement('strong');
+                                nameEl.className = 'small text-dark';
+                                nameEl.textContent = item.name || '-';
+
+                                const badgeEl = document.createElement('span');
+                                badgeEl.className = 'badge bg-success bg-opacity-10 text-success';
+                                badgeEl.style.fontSize = '0.7rem';
+                                badgeEl.textContent = `Kuota: ${item.active_count ?? 0}/${item.quota_total ?? 0}`;
+
+                                topRow.append(nameEl, badgeEl);
+
+                                const subRow = document.createElement('div');
+                                subRow.className = 'text-muted';
+                                subRow.style.fontSize = '0.75rem';
+                                subRow.textContent = `NIP: ${item.nip || '-'} • ${item.opd || '-'}`;
+
+                                btn.append(topRow, subRow);
                                 btn.addEventListener('click', function () {
                                     setAsnSelection(prefix, item.id, item.name, item.nip);
                                 });

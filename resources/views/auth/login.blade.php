@@ -546,7 +546,7 @@
                     <!-- Remember me & Lupa Sandi (Email Token Aman) -->
                     <div class="d-flex justify-content-between align-items-center mb-3 pt-1">
                         <div class="form-check m-0">
-                            <input class="form-check-input" type="checkbox" name="remember" id="remember" style="border-radius: 4px; border-color: #cbd5e1;" checked>
+                            <input class="form-check-input" type="checkbox" name="remember" id="remember" style="border-radius: 4px; border-color: #cbd5e1;">
                             <label class="form-check-label small text-secondary" for="remember" style="font-size: 0.85rem;">
                                 Ingat Saya
                             </label>
@@ -622,14 +622,6 @@
                 toggleIcon.classList.toggle('bi-eye', !isPassword);
                 toggleIcon.classList.toggle('bi-eye-slash', isPassword);
             });
-        }
-
-        // Quick account filler
-        function fillAccount(nip, password) {
-            const loginInput = document.getElementById('login_id');
-            const passInput = document.getElementById('passwordInput');
-            if (loginInput) loginInput.value = nip;
-            if (passInput) passInput.value = password;
         }
     </script>
 </body>

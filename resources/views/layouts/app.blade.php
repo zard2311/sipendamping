@@ -536,6 +536,20 @@
                 </div>
             @endif
 
+            @if(session('warning'))
+                <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                    <i class="bi bi-exclamation-circle-fill me-2"></i> {{ session('warning') }}
+                    <button type="button" data-bs-dismiss="alert" class="btn-close" aria-label="Close"></button>
+                </div>
+            @endif
+
+            @if(session('info'))
+                <div class="alert alert-info alert-dismissible fade show" role="alert">
+                    <i class="bi bi-info-circle-fill me-2"></i> {{ session('info') }}
+                    <button type="button" data-bs-dismiss="alert" class="btn-close" aria-label="Close"></button>
+                </div>
+            @endif
+
             @if($errors->any())
                 <div class="alert alert-danger alert-dismissible fade show" role="alert">
                     <div class="fw-bold mb-1"><i class="bi bi-exclamation-octagon-fill me-2"></i> Data belum tersimpan. Mohon periksa input berikut:</div>

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use ZipArchive;
 
 class AsnReportDocxService
@@ -14,7 +15,7 @@ class AsnReportDocxService
     public function generate(User $user, Collection $assignments, string $title = 'LAPORAN RINGKASAN PENDAMPINGAN ASN'): string
     {
         $asn = $user->asnProfile;
-        $tmpPath = storage_path('app/report_asn_' . $user->id . '_' . uniqid() . '.docx');
+        $tmpPath = storage_path('app/report_asn_' . $user->id . '_' . Str::uuid()->toString() . '.docx');
 
         $lines = [];
         $lines[] = ['text' => 'PEMERINTAH DAERAH PROVINSI JAWA BARAT', 'bold' => true, 'size' => 28, 'center' => true];
