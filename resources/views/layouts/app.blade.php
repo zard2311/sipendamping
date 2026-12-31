@@ -593,6 +593,154 @@
                 document.body.classList.toggle('sidebar-collapsed');
             });
         }
+
+        // Kompresi foto otomatis di browser untuk semua input foto bukti (telur & kunjungan)
+        // agar foto kamera HP berukuran besar tetap lancar diunggah meskipun batas server PHP rendah.
+        (function () {
+            const TARGET_MAX_BYTES = 1400 * 1024; // ~1.4 MB (aman di bawah batas PHP 2M)
+            const MAX_DIMENSION_PASS1 = 1600;
+            const MAX_DIMENSION_PASS2 = 1200;
+
+            function formatMb(bytes) {
+                return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+            }
+
+            function getStatusEl(input) {
+                let el = input.parentElement?.querySelector('.js-compress-status');
+                if (!el) {
+                    el = document.createElement('small');
+                    el.className = 'js-compress-status d-block mt-1';
+                    el.style.fontSize = '0.74rem';
+                    input.insertAdjacentElement('afterend', el);
+                }
+                return el;
+            }
+
+            function canvasToBlob(canvas, type, quality) {
+                return new Promise(function (resolve) {
+                    canvas.toBlob(resolve, type, quality);
+                });
+            }
+
+            function loadImage(file) {
+                return new Promise(function (resolve, reject) {
+                    const url = URL.createObjectURL(file);
+                    const img = new Image();
+                    img.onload = function () {
+                        URL.revokeObjectURL(url);
+                        resolve(img);
+                    };
+                    img.onerror = function (err) {
+                        URL.revokeObjectURL(url);
+                        reject(err);
+                    };
+                    img.src = url;
+                });
+            }
+
+            async function compressImageFile(file) {
+                const img = await loadImage(file);
+                const passes = [
+                    { maxDim: MAX_DIMENSION_PASS1, quality: 0.80 },
+                    { maxDim: MAX_DIMENSION_PASS2, quality: 0.68 },
+                    { maxDim: 1024, quality: 0.60 },
+                ];
+
+                let blob = null;
+                for (const pass of passes) {
+                    let width = img.naturalWidth || img.width;
+                    let height = img.naturalHeight || img.height;
+                    if (width > pass.maxDim || height > pass.maxDim) {
+                        const ratio = Math.min(pass.maxDim / width, pass.maxDim / height);
+                        width = Math.max(1, Math.round(width * ratio));
+                        height = Math.max(1, Math.round(height * ratio));
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) return null;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, width, height);
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    blob = await canvasToBlob(canvas, 'image/jpeg', pass.quality);
+                    if (blob && blob.size <= TARGET_MAX_BYTES) {
+                        break;
+                    }
+                }
+
+                if (!blob) return null;
+                const safeBase = (file.name || 'foto_bukti').replace(/\.[^/.]+$/, '');
+                return new File([blob], safeBase + '.jpg', {
+                    type: 'image/jpeg',
+                    lastModified: Date.now(),
+                });
+            }
+
+            document.addEventListener('change', async function (event) {
+                const input = event.target;
+                if (!input || input.tagName !== 'INPUT' || input.type !== 'file') return;
+                if (input.name !== 'proof_photo' && input.name !== 'photo') return;
+
+                const file = input.files && input.files[0];
+                const statusEl = getStatusEl(input);
+                if (!file) {
+                    statusEl.textContent = '';
+                    return;
+                }
+
+                if (!file.type || !file.type.startsWith('image/')) {
+                    statusEl.className = 'js-compress-status d-block mt-1 text-danger';
+                    statusEl.textContent = 'Format file harus berupa gambar JPG, PNG, atau WebP.';
+                    return;
+                }
+
+                if (file.size <= TARGET_MAX_BYTES) {
+                    statusEl.className = 'js-compress-status d-block mt-1 text-success';
+                    statusEl.textContent = '✓ Ukuran foto aman (' + formatMb(file.size) + '), siap diunggah.';
+                    return;
+                }
+
+                if (typeof DataTransfer === 'undefined' || !document.createElement('canvas').toBlob) {
+                    return;
+                }
+
+                const form = input.closest('form');
+                const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+                const prevDisabled = submitBtn ? submitBtn.disabled : false;
+                if (submitBtn) submitBtn.disabled = true;
+
+                statusEl.className = 'js-compress-status d-block mt-1 text-primary';
+                statusEl.textContent = '⏳ Mengoptimalkan ukuran foto (' + formatMb(file.size) + ') agar cepat diunggah...';
+
+                try {
+                    const compressed = await compressImageFile(file);
+                    if (compressed && compressed.size < file.size) {
+                        const dt = new DataTransfer();
+                        dt.items.add(compressed);
+                        input.files = dt.files;
+
+                        if (compressed.size > 5 * 1024 * 1024) {
+                            statusEl.className = 'js-compress-status d-block mt-1 text-danger';
+                            statusEl.textContent = '⚠ Foto masih melebihi 5 MB setelah kompresi (' + formatMb(compressed.size) + '). Pilih foto lain.';
+                        } else {
+                            statusEl.className = 'js-compress-status d-block mt-1 text-success';
+                            statusEl.textContent = '✓ Foto otomatis dioptimalkan: ' + formatMb(file.size) + ' → ' + formatMb(compressed.size) + ' (siap diunggah).';
+                        }
+                    } else {
+                        statusEl.className = 'js-compress-status d-block mt-1 text-warning';
+                        statusEl.textContent = 'Ukuran foto asli ' + formatMb(file.size) + '. Pastikan ukuran tidak melebihi batas server.';
+                    }
+                } catch (err) {
+                    statusEl.className = 'js-compress-status d-block mt-1 text-warning';
+                    statusEl.textContent = 'Gagal mengompresi otomatis (' + formatMb(file.size) + '). Coba pilih foto JPG/PNG yang lebih kecil.';
+                } finally {
+                    if (submitBtn) submitBtn.disabled = prevDisabled;
+                }
+            });
+        })();
     </script>
     @stack('scripts')
 </body>

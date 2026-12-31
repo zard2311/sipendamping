@@ -24,6 +24,7 @@ class AsnActionController extends Controller
      */
     public function storeVisit(Request $request)
     {
+        $maxUpload = ini_get('upload_max_filesize') ?: '2M';
         $request->validate([
             'assignment_id' => 'required|exists:assignments,id',
             'visit_date' => 'required|date',
@@ -32,6 +33,11 @@ class AsnActionController extends Controller
             'identified_problems' => 'nullable|string',
             'action_taken' => 'nullable|string',
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ], [
+            'photo.uploaded' => "Foto kunjungan gagal diunggah (kemungkinan ukuran file melebihi batas upload server {$maxUpload} atau koneksi terputus). Silakan gunakan foto JPG/PNG/WebP yang lebih kecil.",
+            'photo.image' => 'Foto kunjungan harus berupa file gambar.',
+            'photo.mimes' => 'Format foto kunjungan harus JPG, JPEG, PNG, atau WebP.',
+            'photo.max' => 'Ukuran foto kunjungan maksimal 5 MB.',
         ]);
 
         $user = Auth::user();
@@ -67,6 +73,7 @@ class AsnActionController extends Controller
      */
     public function storeEggDistribution(Request $request)
     {
+        $maxUpload = ini_get('upload_max_filesize') ?: '2M';
         $validated = $request->validate([
             'assignment_id' => 'required|exists:assignments,id',
             'child_id' => 'nullable|exists:children,id',
@@ -87,6 +94,7 @@ class AsnActionController extends Controller
             'quantity_given.min' => 'Jumlah butir telur minimal 1 butir.',
             'quantity_given.max' => 'Jumlah butir telur maksimal 500 butir per pencatatan.',
             'delivery_method.in' => 'Metode pengiriman telur tidak valid.',
+            'proof_photo.uploaded' => "Foto bukti gagal diunggah (kemungkinan ukuran file melebihi batas upload server {$maxUpload} atau koneksi terputus). Silakan gunakan foto JPG/PNG/WebP yang lebih kecil.",
             'proof_photo.image' => 'Bukti foto harus berupa file gambar.',
             'proof_photo.mimes' => 'Format bukti foto harus JPG, JPEG, PNG, atau WebP.',
             'proof_photo.max' => 'Ukuran bukti foto maksimal 5 MB.',
