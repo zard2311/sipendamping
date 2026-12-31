@@ -301,7 +301,7 @@
 <div class="modal fade" id="modalKunjungan" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content border-0 shadow">
-            <form action="{{ route('asn.actions.visit', [], false) }}" method="POST" enctype="multipart/form-data">
+            <form action="{{ route('asn.actions.visit') }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="modal-header bg-success text-white">
                     <h5 class="modal-title fw-bold"><i class="bi bi-geo-alt-fill me-2"></i> Input Kunjungan Pendampingan</h5>
@@ -381,7 +381,7 @@ function previewFotoKunjunganModal(input) {
 <div class="modal fade" id="modalTelur" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content border-0 shadow">
-            <form action="{{ route('asn.actions.egg', [], false) }}" method="POST" enctype="multipart/form-data">
+            <form action="{{ route('asn.actions.egg') }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="modal-header bg-primary text-white">
                     <h5 class="modal-title fw-bold"><i class="bi bi-egg-fried me-2"></i> Catat Pembagian Telur Harian</h5>

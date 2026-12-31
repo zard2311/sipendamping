@@ -183,7 +183,7 @@
         <div class="modal fade" id="modalTambahTelur{{ $assign->id }}" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content border-0 shadow">
-                    <form action="{{ route('eggs.store', [], false) }}" method="POST" enctype="multipart/form-data">
+                    <form action="{{ route('eggs.store') }}" method="POST" enctype="multipart/form-data">
                         @csrf
                         <input type="hidden" name="assignment_id" value="{{ $assign->id }}">
                         @if($child)
@@ -267,7 +267,7 @@
                                                 <td>{{ $egg->delivery_method ? ucwords(str_replace('_', ' ', $egg->delivery_method)) : '-' }}</td>
                                                 <td class="text-muted">{{ $egg->notes ?: '-' }}</td>
                                                 <td class="text-center">
-                                                    <form action="{{ route('eggs.destroy', $egg->id, false) }}" method="POST"
+                                                    <form action="{{ route('eggs.destroy', $egg->id) }}" method="POST"
                                                         onsubmit="return confirm('Yakin ingin menghapus catatan {{ $egg->quantity_given }} butir telur tanggal {{ $egg->distribution_date ? \Carbon\Carbon::parse($egg->distribution_date)->format('d M Y') : '-' }}?');">
                                                         @csrf
                                                         @method('DELETE')

@@ -17,7 +17,7 @@
 <div class="modal fade" id="modalCatatTelur" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
-            <form action="{{ route('eggs.store', [], false) }}" method="POST" enctype="multipart/form-data">
+            <form action="{{ route('eggs.store') }}" method="POST" enctype="multipart/form-data">
                 @csrf
                 <div class="modal-header bg-warning text-dark">
                     <h5 class="modal-title fw-bold"><i class="bi bi-egg-fried me-2"></i> Form Distribusi Telur</h5>
@@ -195,7 +195,7 @@
 <div class="card card-custom p-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h5 class="fw-bold brand-font text-dark m-0"><i class="bi bi-clock-history me-2 text-primary"></i> Log Riwayat Penyerahan Telur</h5>
-        <form method="GET" action="{{ route('eggs.index', [], false) }}" class="d-flex flex-wrap align-items-center gap-2">
+        <form method="GET" action="{{ route('eggs.index') }}" class="d-flex flex-wrap align-items-center gap-2">
             @php
                 $curMonth = $selectedMonth ?? \Carbon\Carbon::now()->month;
                 $curYear = $selectedYear ?? \Carbon\Carbon::now()->year;
@@ -303,7 +303,7 @@
                                         class="btn btn-outline-primary btn-sm rounded-pill px-3 btn-edit-telur"
                                         data-bs-toggle="modal"
                                         data-bs-target="#modalEditTelur"
-                                        data-update-url="{{ route('eggs.update', $dist->id, false) }}"
+                                        data-update-url="{{ route('eggs.update', $dist->id) }}"
                                         data-recipient="{{ $dist->recipient_name }}"
                                         data-date="{{ $dist->distribution_date->format('Y-m-d') }}"
                                         data-quantity="{{ $dist->quantity_given }}"
@@ -313,7 +313,7 @@
                                         title="Edit Catatan Telur">
                                         <i class="bi bi-pencil-square me-1"></i> Edit
                                     </button>
-                                    <form action="{{ route('eggs.destroy', $dist->id, false) }}" method="POST"
+                                    <form action="{{ route('eggs.destroy', $dist->id) }}" method="POST"
                                         onsubmit="return confirm('Yakin ingin menghapus catatan {{ $dist->quantity_given }} butir telur tanggal {{ $dist->distribution_date->format('d M Y') }}?');">
                                         @csrf
                                         @method('DELETE')
