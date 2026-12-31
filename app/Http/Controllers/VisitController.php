@@ -55,6 +55,7 @@ class VisitController extends Controller
 
     public function store(Request $request)
     {
+        $maxUpload = ini_get('upload_max_filesize') ?: '2M';
         $request->validate([
             'assignment_id' => 'required|exists:assignments,id',
             'visit_date' => 'required|date',
@@ -63,6 +64,11 @@ class VisitController extends Controller
             'identified_problems' => 'nullable|string',
             'action_taken' => 'nullable|string',
             'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ], [
+            'photo.uploaded' => "Foto kunjungan gagal diunggah (kemungkinan ukuran file melebihi batas upload server {$maxUpload} atau koneksi terputus). Silakan gunakan foto JPG/PNG/WebP yang lebih kecil.",
+            'photo.image' => 'Foto kunjungan harus berupa file gambar.',
+            'photo.mimes' => 'Format foto kunjungan harus JPG, JPEG, PNG, atau WebP.',
+            'photo.max' => 'Ukuran foto kunjungan maksimal 5 MB.',
         ]);
 
         $user = Auth::user();

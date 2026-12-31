@@ -11,11 +11,18 @@ echo "[entrypoint] Starting SIPENDAMPING..."
 mkdir -p storage/framework/sessions \
          storage/framework/views \
          storage/framework/cache/data \
+         storage/app/public/eggs \
+         storage/app/public/visits \
          storage/logs \
          bootstrap/cache
 
 chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
 chmod -R 775 storage bootstrap/cache 2>/dev/null || true
+
+# Pastikan symlink public/storage tersedia untuk bukti foto
+if [ ! -L public/storage ]; then
+    php artisan storage:link --no-interaction 2>/dev/null || true
+fi
 
 # Optimize Laravel (cache config, routes, views)
 echo "[entrypoint] Optimizing Laravel..."
