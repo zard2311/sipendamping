@@ -615,55 +615,111 @@ class AllocationController extends Controller
         $startDate = $request->filled('start_date') ? \Carbon\Carbon::parse($request->start_date)->startOfDay() : now()->startOfDay();
         $endDate = $request->filled('end_date') ? \Carbon\Carbon::parse($request->end_date)->startOfDay() : $startDate->copy()->addMonths(3);
 
-        $assignment = Assignment::create([
-            'asn_profile_id' => $asn->id,
-            'family_id' => $family->id,
-            'start_date' => $startDate->toDateString(),
-            'end_date' => $endDate->toDateString(),
-            'status' => 'active',
-            'assigned_by' => Auth::id(),
-            'notes' => 'Sasaran dipilih mandiri oleh ' . Auth::user()->name . ' (Periode: ' . $startDate->translatedFormat('d M Y') . ' s/d ' . $endDate->translatedFormat('d M Y') . ') pada ' . now()->format('d/m/Y H:i'),
-        ]);
+        $result = \Illuminate\Support\Facades\DB::transaction(function () use ($asn, $family, $child, $pregnantMother, $startDate, $endDate) {
+            $lockedAsn = AsnProfile::with('jabatan')->whereKey($asn->id)->lockForUpdate()->firstOrFail();
+            $lockedRules = $lockedAsn->getQuotaRules();
+            $lockedActiveCount = $lockedAsn->activeAssignments()->count();
 
-        if ($child) {
-            AssignmentItem::create([
-                'assignment_id' => $assignment->id,
-                'target_type' => 'child',
-                'child_id' => $child->id,
+            if ($lockedActiveCount >= $lockedRules['total']) {
+                return ['error' => "Kuota pendampingan Anda sudah penuh ({$lockedActiveCount}/{$lockedRules['total']} sasaran untuk jabatan {$lockedRules['label']}). Lepas atau ganti sasaran aktif terlebih dahulu jika ingin memilih sasaran baru."];
+            }
+
+            if ($child) {
+                $lockedChild = Child::whereKey($child->id)->lockForUpdate()->firstOrFail();
+                if ($lockedChild->isExcluded()) {
+                    return ['error' => "Sasaran Balita ({$lockedChild->member->name}) tidak dapat dipilih karena telah dikeluarkan dari sasaran aktif ({$lockedChild->exclusion_reason})."];
+                }
+
+                if (!$lockedAsn->canSelectGiziKurang()) {
+                    return ['error' => "Kuota Balita Gizi Kurang Anda sudah terpenuhi ({$lockedAsn->getActiveGiziKurangCount()}/{$lockedRules['gizi_kurang']} anak). Sesuai aturan untuk {$lockedRules['label']}, Anda harus melengkapi sasaran Ibu Hamil KEK."];
+                }
+
+                $alreadyAssignedChild = AssignmentItem::where('child_id', $lockedChild->id)
+                    ->whereHas('assignment', fn($q) => $q->where('status', 'active'))
+                    ->with('assignment.asnProfile.opd')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($alreadyAssignedChild) {
+                    $chosenBy = $alreadyAssignedChild->assignment->asnProfile;
+                    return ['error' => "Sasaran Balita ({$lockedChild->member->name}) sudah dipilih oleh ASN: {$chosenBy->name} (NIP: {$chosenBy->nip}) dari {$chosenBy->opd->name}. Tidak dapat dipilih kembali."];
+                }
+            }
+
+            if ($pregnantMother) {
+                $lockedBumil = PregnantMother::whereKey($pregnantMother->id)->lockForUpdate()->firstOrFail();
+                if (!$lockedAsn->canSelectBumilKek()) {
+                    return ['error' => "Kuota Ibu Hamil KEK Anda sudah terpenuhi ({$lockedAsn->getActiveBumilKekCount()}/{$lockedRules['bumil_kek']} ibu hamil). Sesuai aturan untuk {$lockedRules['label']}, Anda harus melengkapi sasaran Balita Gizi Kurang."];
+                }
+
+                $alreadyAssignedBumil = AssignmentItem::where('pregnant_mother_id', $lockedBumil->id)
+                    ->whereHas('assignment', fn($q) => $q->where('status', 'active'))
+                    ->with('assignment.asnProfile.opd')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($alreadyAssignedBumil) {
+                    $chosenBy = $alreadyAssignedBumil->assignment->asnProfile;
+                    return ['error' => "Sasaran Ibu Hamil ({$lockedBumil->member->name}) sudah dipilih oleh ASN: {$chosenBy->name} (NIP: {$chosenBy->nip}) dari {$chosenBy->opd->name}. Tidak dapat dipilih kembali."];
+                }
+            }
+
+            $assignment = Assignment::create([
+                'asn_profile_id' => $lockedAsn->id,
+                'family_id' => $family->id,
+                'start_date' => $startDate->toDateString(),
+                'end_date' => $endDate->toDateString(),
+                'status' => 'active',
+                'assigned_by' => Auth::id(),
+                'notes' => 'Sasaran dipilih mandiri oleh ' . Auth::user()->name . ' (Periode: ' . $startDate->translatedFormat('d M Y') . ' s/d ' . $endDate->translatedFormat('d M Y') . ') pada ' . now()->format('d/m/Y H:i'),
             ]);
-        }
 
-        if ($pregnantMother) {
-            AssignmentItem::create([
-                'assignment_id' => $assignment->id,
-                'target_type' => 'pregnant_mother',
-                'pregnant_mother_id' => $pregnantMother->id,
-            ]);
-        }
+            if ($child) {
+                AssignmentItem::create([
+                    'assignment_id' => $assignment->id,
+                    'target_type' => 'child',
+                    'child_id' => $child->id,
+                ]);
+            }
 
-        // Sinkronkan riwayat distribusi telur lama milik ASN yang sama untuk sasaran yang sama
-        // agar realisasi di menu Distribusi Telur dan Dashboard tetap konsisten setelah pilih ulang.
-        $previousAssignmentIds = Assignment::where('asn_profile_id', $asn->id)
-            ->where('id', '!=', $assignment->id)
-            ->where('status', '!=', 'active')
-            ->pluck('id');
+            if ($pregnantMother) {
+                AssignmentItem::create([
+                    'assignment_id' => $assignment->id,
+                    'target_type' => 'pregnant_mother',
+                    'pregnant_mother_id' => $pregnantMother->id,
+                ]);
+            }
 
-        if ($previousAssignmentIds->isNotEmpty()) {
-            \App\Models\EggDistribution::whereIn('assignment_id', $previousAssignmentIds)
-                ->where(function ($q) use ($child, $pregnantMother, $family) {
-                    if ($child) {
-                        $q->orWhere('child_id', $child->id);
-                    }
-                    if ($pregnantMother) {
-                        $q->orWhere('pregnant_mother_id', $pregnantMother->id);
-                    }
-                    $q->orWhere(function ($sub) use ($family) {
-                        $sub->whereNull('child_id')
-                            ->whereNull('pregnant_mother_id')
-                            ->whereHas('assignment', fn($aq) => $aq->where('family_id', $family->id));
-                    });
-                })
-                ->update(['assignment_id' => $assignment->id]);
+            // Sinkronkan riwayat distribusi telur lama milik ASN yang sama untuk sasaran yang sama
+            // agar realisasi di menu Distribusi Telur dan Dashboard tetap konsisten setelah pilih ulang.
+            $previousAssignmentIds = Assignment::where('asn_profile_id', $lockedAsn->id)
+                ->where('id', '!=', $assignment->id)
+                ->where('status', '!=', 'active')
+                ->pluck('id');
+
+            if ($previousAssignmentIds->isNotEmpty()) {
+                \App\Models\EggDistribution::whereIn('assignment_id', $previousAssignmentIds)
+                    ->where(function ($q) use ($child, $pregnantMother, $family) {
+                        if ($child) {
+                            $q->orWhere('child_id', $child->id);
+                        }
+                        if ($pregnantMother) {
+                            $q->orWhere('pregnant_mother_id', $pregnantMother->id);
+                        }
+                        $q->orWhere(function ($sub) use ($family) {
+                            $sub->whereNull('child_id')
+                                ->whereNull('pregnant_mother_id')
+                                ->whereHas('assignment', fn($aq) => $aq->where('family_id', $family->id));
+                        });
+                    })
+                    ->update(['assignment_id' => $assignment->id]);
+            }
+
+            return ['assignment' => $assignment];
+        });
+
+        if (isset($result['error'])) {
+            return back()->with('error', $result['error']);
         }
 
         $sasaranName = $child ? $child->member->name : ($pregnantMother ? $pregnantMother->member->name : $family->head_of_family_name);

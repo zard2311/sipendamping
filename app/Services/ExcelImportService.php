@@ -406,22 +406,63 @@ class ExcelImportService
     /**
      * Impor Data Sasaran (Balita Gizi Kurang & Bumil KEK)
      */
-    public function importSasaran(string $filePath, ?string $forceTargetType = null, ?string $originalFilename = null): array
+    /**
+     * Muat spreadsheet dengan allowlist reader aman (Xlsx, Xls, Csv) dan batas resource.
+     */
+    protected function loadSpreadsheetRowsSafely(string $filePath, ?string $originalFilename = null, int $maxRows = 50000): array
     {
         if (function_exists('set_time_limit')) {
-            @set_time_limit(0);
+            @set_time_limit(180);
         }
-        @ini_set('memory_limit', '1024M');
+        @ini_set('memory_limit', '512M');
 
-        $reader = IOFactory::createReaderForFile($filePath);
+        $ext = strtolower(pathinfo((string) ($originalFilename ?: $filePath), PATHINFO_EXTENSION));
+        $allowedReaders = [
+            'xlsx' => 'Xlsx',
+            'xls' => 'Xls',
+            'csv' => 'Csv',
+            'txt' => 'Csv',
+        ];
+
+        $readerType = $allowedReaders[$ext] ?? IOFactory::identify($filePath);
+        if (!in_array($readerType, ['Xlsx', 'Xls', 'Csv'], true)) {
+            throw new \InvalidArgumentException('Format berkas spreadsheet tidak diizinkan.');
+        }
+
+        $reader = IOFactory::createReader($readerType);
         if (method_exists($reader, 'setReadDataOnly')) {
             $reader->setReadDataOnly(true);
         }
+
         $spreadsheet = $reader->load($filePath);
         $sheet = $spreadsheet->getActiveSheet();
+        $highestRow = (int) $sheet->getHighestDataRow();
+        if ($highestRow > $maxRows) {
+            $spreadsheet->disconnectWorksheets();
+            unset($spreadsheet);
+            throw new \RuntimeException("Jumlah baris berkas melebihi batas maksimum ({$maxRows} baris). Pecah berkas menjadi beberapa bagian.");
+        }
+
         $rows = $sheet->toArray(null, true, true, false);
         $spreadsheet->disconnectWorksheets();
         unset($spreadsheet);
+
+        return $rows;
+    }
+
+    public function importSasaran(string $filePath, ?string $forceTargetType = null, ?string $originalFilename = null): array
+    {
+        try {
+            $rows = $this->loadSpreadsheetRowsSafely($filePath, $originalFilename);
+        } catch (\Throwable $e) {
+            return [
+                'status' => false,
+                'processed' => 0,
+                'success' => 0,
+                'errors' => [$e->getMessage()],
+                'message' => 'Gagal membaca berkas Excel: ' . $e->getMessage(),
+            ];
+        }
 
         if (empty($rows) || count($rows) < 2) {
             return [
@@ -814,20 +855,17 @@ class ExcelImportService
      */
     public function importAsn(string $filePath, ?string $originalFilename = null): array
     {
-        if (function_exists('set_time_limit')) {
-            @set_time_limit(0);
+        try {
+            $rows = $this->loadSpreadsheetRowsSafely($filePath, $originalFilename);
+        } catch (\Throwable $e) {
+            return [
+                'status' => false,
+                'processed' => 0,
+                'success' => 0,
+                'errors' => [$e->getMessage()],
+                'message' => 'Gagal membaca berkas Excel ASN: ' . $e->getMessage(),
+            ];
         }
-        @ini_set('memory_limit', '1024M');
-
-        $reader = IOFactory::createReaderForFile($filePath);
-        if (method_exists($reader, 'setReadDataOnly')) {
-            $reader->setReadDataOnly(true);
-        }
-        $spreadsheet = $reader->load($filePath);
-        $sheet = $spreadsheet->getActiveSheet();
-        $rows = $sheet->toArray(null, true, true, false);
-        $spreadsheet->disconnectWorksheets();
-        unset($spreadsheet);
 
         if (empty($rows) || count($rows) < 2) {
             return [

@@ -9,6 +9,7 @@ use App\Models\AssignmentItem;
 use App\Models\Child;
 use App\Models\PregnantMother;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class QuotaAllocationService
 {
@@ -117,74 +118,83 @@ class QuotaAllocationService
             return ['status' => false, 'message' => 'Tidak ditemukan sasaran yang belum memiliki pendamping di sekitar wilayah Anda.'];
         }
 
-        $assigned = [];
-        $currentGizi = $asn->getActiveGiziKurangCount();
-        $currentBumil = $asn->getActiveBumilKekCount();
+        return DB::transaction(function () use ($asn, $assignedBy, $rules, $candidates, $needed) {
+            $lockedAsn = AsnProfile::whereKey($asn->id)->lockForUpdate()->firstOrFail();
+            $currentActiveCount = $lockedAsn->activeAssignments()->count();
+            $remaining = max(0, $rules['total'] - $currentActiveCount);
+            if ($remaining <= 0) {
+                return ['status' => false, 'message' => "Kuota pendampingan ASN ini sudah terpenuhi ({$currentActiveCount}/{$rules['total']} sasaran untuk jabatan {$rules['label']})."];
+            }
 
-        foreach ($candidates as $family) {
-            if (count($assigned) >= $needed) break;
+            $assigned = [];
+            $currentGizi = $lockedAsn->getActiveGiziKurangCount();
+            $currentBumil = $lockedAsn->getActiveBumilKekCount();
 
-            $hasChild = false;
-            $hasBumil = false;
-            $child = null;
-            $bumil = null;
+            foreach ($candidates as $family) {
+                if (count($assigned) >= $remaining) break;
 
-            foreach ($family->members as $m) {
-                if ($m->child && !$child) {
-                    $child = $m->child;
-                    $hasChild = true;
+                $hasChild = false;
+                $hasBumil = false;
+                $child = null;
+                $bumil = null;
+
+                foreach ($family->members as $m) {
+                    if ($m->child && ($m->child->status ?? 'active') === 'active' && !$child) {
+                        $child = $m->child;
+                        $hasChild = true;
+                    }
+                    if ($m->pregnantMother && !$bumil) {
+                        $bumil = $m->pregnantMother;
+                        $hasBumil = true;
+                    }
                 }
-                if ($m->pregnantMother && !$bumil) {
-                    $bumil = $m->pregnantMother;
-                    $hasBumil = true;
+
+                // Periksa kesesuaian dengan aturan kuota komposisi
+                $canAddChild = $hasChild && ($rules['type'] === 'flexible' || $currentGizi < $rules['gizi_kurang']);
+                $canAddBumil = $hasBumil && ($rules['type'] === 'flexible' || $currentBumil < $rules['bumil_kek']);
+
+                if (!$canAddChild && !$canAddBumil) {
+                    continue;
                 }
-            }
 
-            // Periksa kesesuaian dengan aturan kuota komposisi
-            $canAddChild = $hasChild && ($rules['type'] === 'flexible' || $currentGizi < $rules['gizi_kurang']);
-            $canAddBumil = $hasBumil && ($rules['type'] === 'flexible' || $currentBumil < $rules['bumil_kek']);
-
-            if (!$canAddChild && !$canAddBumil) {
-                continue;
-            }
-
-            $assignment = Assignment::create([
-                'asn_profile_id' => $asn->id,
-                'family_id' => $family->id,
-                'start_date' => now()->toDateString(),
-                'status' => 'active',
-                'assigned_by' => $assignedBy,
-                'notes' => 'Alokasi otomatis kedekatan domisili: ' . $family->match_level,
-            ]);
-
-            if ($canAddChild && $child) {
-                AssignmentItem::create([
-                    'assignment_id' => $assignment->id,
-                    'target_type' => 'child',
-                    'child_id' => $child->id,
+                $assignment = Assignment::create([
+                    'asn_profile_id' => $lockedAsn->id,
+                    'family_id' => $family->id,
+                    'start_date' => now()->toDateString(),
+                    'status' => 'active',
+                    'assigned_by' => $assignedBy,
+                    'notes' => 'Alokasi otomatis kedekatan domisili: ' . $family->match_level,
                 ]);
-                $currentGizi++;
-            } elseif ($canAddBumil && $bumil) {
-                AssignmentItem::create([
-                    'assignment_id' => $assignment->id,
-                    'target_type' => 'pregnant_mother',
-                    'pregnant_mother_id' => $bumil->id,
-                ]);
-                $currentBumil++;
+
+                if ($canAddChild && $child) {
+                    AssignmentItem::create([
+                        'assignment_id' => $assignment->id,
+                        'target_type' => 'child',
+                        'child_id' => $child->id,
+                    ]);
+                    $currentGizi++;
+                } elseif ($canAddBumil && $bumil) {
+                    AssignmentItem::create([
+                        'assignment_id' => $assignment->id,
+                        'target_type' => 'pregnant_mother',
+                        'pregnant_mother_id' => $bumil->id,
+                    ]);
+                    $currentBumil++;
+                }
+
+                $assigned[] = $family->head_of_family_name;
             }
 
-            $assigned[] = $family->head_of_family_name;
-        }
+            if (empty($assigned)) {
+                return ['status' => false, 'message' => 'Tidak ada sasaran yang cocok dengan sisa komposisi kuota Anda di wilayah terdekat saat ini.'];
+            }
 
-        if (empty($assigned)) {
-            return ['status' => false, 'message' => 'Tidak ada sasaran yang cocok dengan sisa komposisi kuota Anda di wilayah terdekat saat ini.'];
-        }
-
-        return [
-            'status' => true,
-            'count' => count($assigned),
-            'message' => count($assigned) . " sasaran di wilayah terdekat berhasil dialokasikan kepada {$asn->name} sesuai komposisi kuota {$rules['label']}.",
-            'families' => $assigned,
-        ];
+            return [
+                'status' => true,
+                'count' => count($assigned),
+                'message' => count($assigned) . " sasaran di wilayah terdekat berhasil dialokasikan kepada {$lockedAsn->name} sesuai komposisi kuota {$rules['label']}.",
+                'families' => $assigned,
+            ];
+        });
     }
 }

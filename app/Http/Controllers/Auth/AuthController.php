@@ -81,6 +81,11 @@ class AuthController extends Controller
             }
         }
 
+        if (!$user) {
+            // Samakan waktu respons saat user tidak ditemukan (anti-timing enumeration)
+            Hash::check($password, '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi');
+        }
+
         if ($user && Auth::attempt(['email' => $user->email, 'password' => $password], $request->boolean('remember'))) {
             RateLimiter::clear($throttleKey);
 

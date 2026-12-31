@@ -274,4 +274,87 @@ class SecurityHardeningAuditTest extends TestCase
         $this->assertTrue((bool) $created->must_change_password);
         $this->assertFalse(\Illuminate\Support\Facades\Hash::check('asnpendamping', $created->password));
     }
+
+    public function test_timezone_warning_flash_login_defaults_and_dom_xss_hardening(): void
+    {
+        $this->assertSame('Asia/Jakarta', config('app.timezone'));
+
+        // Login page: remember not pre-checked and dead fillAccount removed
+        $loginResponse = $this->get(route('login'))->assertStatus(200);
+        $loginHtml = $loginResponse->getContent();
+        $this->assertStringNotContainsString('function fillAccount', $loginHtml);
+        $this->assertDoesNotMatchRegularExpression('/id="remember"[^>]*\bchecked\b/', $loginHtml);
+
+        // Warning/info flash rendered in layout
+        $this->actingAs($this->asnA)
+            ->withSession(['warning' => 'Pesan peringatan uji', 'info' => 'Pesan info uji'])
+            ->get(route('dashboard'))
+            ->assertStatus(200)
+            ->assertSee('Pesan peringatan uji')
+            ->assertSee('Pesan info uji');
+
+        // Targets view: no innerHTML interpolation of item.name
+        $targetsBlade = file_get_contents(resource_path('views/targets/index.blade.php'));
+        $this->assertStringNotContainsString('${item.name}', $targetsBlade);
+        $this->assertStringContainsString('nameEl.textContent = item.name', $targetsBlade);
+    }
+
+    public function test_manual_assign_transaction_assigns_once_and_blocks_duplicate(): void
+    {
+        // Buat keluarga baru tanpa penugasan aktif
+        $village = Village::first();
+        $fam = Family::create([
+            'family_card_number' => '3273010101010999',
+            'head_of_family_name' => 'KK Baru Race Test',
+            'address' => 'Jl. Baru No. 9',
+            'village_id' => $village->id,
+            'economic_status' => 'desil_1',
+            'is_poor_family' => true,
+            'bpjs_status' => 'pbi_apbn',
+        ]);
+        $mem = FamilyMember::create([
+            'family_id' => $fam->id,
+            'nik' => '3273010101240999',
+            'name' => 'Balita Baru Race',
+            'relationship_status' => 'anak',
+            'gender' => 'P',
+            'birth_date' => now()->subMonths(12)->toDateString(),
+        ]);
+        $newChild = Child::create([
+            'family_member_id' => $mem->id,
+            'birth_weight' => 2.9,
+            'birth_length' => 48.0,
+            'latest_underweight_status' => 'indikasi_underweight',
+            'latest_stunting_status' => 'normal',
+            'overall_risk_level' => 'high',
+            'status' => 'active',
+        ]);
+
+        // ASN B berhasil memilih
+        $this->actingAs($this->asnB)
+            ->post(route('allocations.manual-assign'), [
+                'asn_profile_id' => $this->asnB->asnProfile->id,
+                'family_id' => $fam->id,
+                'target_type' => 'child',
+                'target_id' => $newChild->id,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('assignment_items', ['child_id' => $newChild->id]);
+        $this->assertSame(1, AssignmentItem::where('child_id', $newChild->id)->count());
+
+        // Percobaan kedua oleh ASN lain (melalui admin) harus ditolak karena sudah terkunci
+        $this->actingAs($this->admin)
+            ->post(route('allocations.manual-assign'), [
+                'asn_profile_id' => $this->asnA->asnProfile->id,
+                'family_id' => $fam->id,
+                'target_type' => 'child',
+                'target_id' => $newChild->id,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertSame(1, AssignmentItem::where('child_id', $newChild->id)->count());
+    }
 }
